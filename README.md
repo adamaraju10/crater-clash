@@ -89,7 +89,7 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 
 ## Cash and the shop
 
-After each round, every tank earns cash: $50 for taking part, $1 per point of damage dealt (up to $250), $100 per knockout and $150 for winning the round. A **direct hit** (your shell touches an enemy tank) earns $75 more, and a direct hit that knocks the tank out earns another $100. Tap the **?** on any shop item for what it does and how much damage it deals. Between rounds each player shops on their own device (or in turn on a shared screen). Tap an item to buy one; on a keyboard, arrows pick, Space buys and Enter finishes. Anything you don't use carries over to later rounds. Bots shop for themselves.
+After each round, every tank earns cash: $50 for taking part, $1 per point of damage dealt (up to $250), $100 per knockout and $150 for winning the round. A **direct hit** (your shell touches an enemy tank) earns $75 more, and a direct hit that knocks the tank out earns another $100. Tap the **?** on any shop item for what it does and how much damage it deals. Between rounds each player shops on their own device (or in turn on a shared screen). Tap items to add them to your cart, use + and - or Remove to change your mind, and tap **Checkout** to pay for everything at once. The cart shows what's left of your cash, so you can't go over budget. On a keyboard, arrows pick, Space adds, - takes one out and Enter checks out. Anything you don't use carries over to later rounds. Bots shop for themselves.
 
 ## Commentary
 
@@ -104,6 +104,10 @@ The game cheers big moments with a line on screen: direct hits, knockouts, hitti
 ## Built with
 
 Plain modern JavaScript, HTML5 canvas and Web Audio: no frameworks, no build step and no downloaded art or sound. Online rooms use WebSockets through a small Cloudflare Worker with one Durable Object per room (see `worker/`).
+
+## Screen stays awake
+
+While the game is open, it asks the browser to keep the screen on, so phones don't lock between turns. This works in current Chrome on Android and laptops, and in Safari on recent iPhones; where a browser doesn't allow it, the game carries on as normal.
 
 ## Privacy
 

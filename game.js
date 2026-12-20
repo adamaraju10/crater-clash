@@ -147,7 +147,7 @@ const WEAPONS = [
 const INFO = {"light": ["The basic shot. A small blast, and you never run out.", "Damage up to 30, small blast"], "heavy": ["A heavier shell with a bigger blast than the Light Shell.", "Damage up to 48, medium blast"], "mini": ["A small nuke. A wide blast that lights up the sky.", "Damage up to 62, wide blast"], "big": ["A big nuke. Clears out a huge crater and anything near it.", "Damage up to 80, huge blast"], "doom": ["The biggest blast in the game. Keep well clear of it yourself.", "Damage up to 110, enormous blast"], "cluster": ["Splits into 6 bomblets at the top of its arc, which rain down over an area.", "Up to 24 per bomblet"], "bounce": ["Bounces off the ground up to 3 times before it goes off. Good for reaching behind hills.", "Damage up to 42, medium blast"], "roll": ["Lands, then rolls downhill and blows up in a dip or against a tank.", "Damage up to 46, medium blast"], "fire": ["Splashes fire along the ground. Tanks standing in it keep burning for a few seconds.", "Small hit, then about 30 from the fire"], "mound": ["Piles a hill of dirt where it lands. Use it to bury a tank or build a wall.", "No damage"], "dig": ["Scoops out a big hole. Tanks above it drop in and can take fall damage.", "Light damage, big hole"], "seek": ["Flies like a normal shell, then steers toward the nearest tank on the way down.", "Damage up to 44, medium blast"], "skip": ["Skims low along the ground in two hops and goes off on the third touch.", "Damage up to 44, medium blast"], "drill": ["Burrows into the dirt where it lands and tunnels sideways, then erupts right under the first tank it reaches.", "Damage up to 58, medium blast"], "acid": ["Bursts into a cloud that drips acid on everything below it, now and on each of the next two turns.", "About 15 a turn to tanks under it"], "shove": ["A small blast with a big shockwave that pushes nearby tanks sideways, maybe off a ledge.", "Damage up to 14, plus any fall"], "strike": ["Marks the spot where it lands. Three shells drop on that spot before the next player aims.", "Up to 40 per shell"], "vortex": ["Pulls every nearby tank toward the spot where it lands, then pops in the middle of them.", "Damage up to 36 when it pops"], "storm": ["Lands with a crack, then lightning jumps to the three nearest tanks within reach.", "26 to each tank it reaches"], "quake": ["Shakes the ground over a wide area. The dirt drops away, so tanks fall and take damage.", "Up to 20, plus any fall"], "timer": ["Lands, or sticks to a tank it hits, and ticks. It goes off with a big blast before the next player aims.", "Damage up to 70, wide blast"]};
 const CLUSTER_CHILD = { id: 'bomblet', name: 'Bomblet', kind: 'blast', r: 20, dmg: 24, color: '#ff9a3c' };
 const STRIKE_CHILD = { id: 'strikeShell', name: 'Strike Shell', kind: 'blast', r: 30, dmg: 40, color: '#ff3b3b' };
-const SHOP_COLS = 7;
+const SHOP_COLS = 6;
 const ITEMS = [{ id: 'shield', name: 'Shield', price: 120, desc: 'Soaks up 50 damage next round' },
                { id: 'chute', name: 'Parachute', price: 60, desc: 'No damage from one fall' },
                { id: 'deflect', name: 'Deflector', price: 180, desc: 'Field that bends shells away, 3 times' }];
@@ -407,6 +407,7 @@ function hostMsg(slot, d) {
     if (d.t === 'fire') fire(t);
   } else if (d.t === 'buy' && typeof d.id === 'string') buy(slot, d.id);
   else if (d.t === 'done') shopDone(slot);
+  else if (d.t === 'checkout' && Array.isArray(d.items)) checkout(slot, d.items);
 }
 function joinRoom() {
   if (NET.role !== 'local' || !NET.joinCode || NET.link || !needName() || !onlineReady()) return;
@@ -635,6 +636,14 @@ function buy(slot, id) {
   else if (it.id === 'deflect') st.deflects = Math.min(9, (st.deflects || 0) + 1);
   else st.chutes = Math.min(9, st.chutes + 1);
   return true;
+}
+function checkout(slot, list) {
+  if (S.mode !== 'shop' || !S.shopPending.includes(slot)) return;
+  for (const e of list.slice(0, 40)) {
+    if (!Array.isArray(e) || typeof e[0] !== 'string' || !fin(e[1])) continue;
+    for (let q = 0; q < Math.min(99, e[1] | 0); q++) if (!buy(slot, e[0])) break;
+  }
+  shopDone(slot);
 }
 function shopDone(slot) {
   if (S.mode !== 'shop') return;
@@ -1042,14 +1051,31 @@ function doFire() {
   if (NET.role === 'client') send({ t: 'fire', ang: aim.ang, pow: aim.pow, wi: aim.wi });
   else { pushAim(t); fire(t); }
 }
-function doBuy(id) {
+// ---- shopping cart: pick items, change your mind, then pay for everything at checkout
+let cart = { slot: -1, round: -1, items: {} }, cartMsg = '', cartMsgT = 0;
+function cartItems(s) { if (cart.slot !== s || cart.round !== S.round) cart = { slot: s, round: S.round, items: {} }; return cart.items; }
+function cartTotal(items) { let n = 0; for (const id in items) { const it = SHOP.find(x => x.id === id); if (it) n += it.price * items[id]; } return n; }
+function ownedOf(st, it) { return it.type === 'w' ? st.ammo[it.wi] : it.id === 'shield' ? st.shields : it.id === 'deflect' ? (st.deflects || 0) : st.chutes; }
+function cartNote(t) { cartMsg = t; cartMsgT = performance.now(); sfx.click(); }
+function doBuy(id) {   // adds one to the cart
   const s = myShopSlot(); if (s < 0) return;
-  const it = SHOP.find(x => x.id === id);
-  if (!it || myStock(s).cash < it.price) { sfx.click(); return; }
-  if (NET.role === 'client') send({ t: 'buy', id }); else buy(s, id);
-  sfx.buy();
+  const it = SHOP.find(x => x.id === id), items = cartItems(s), st = myStock(s);
+  if (!it) return;
+  const q = items[id] || 0, cap = it.type === 'w' ? 99 : 9;
+  if (cartTotal(items) + it.price > st.cash) { cartNote('Not enough cash for ' + it.name); return; }
+  if (ownedOf(st, it) + q >= cap) { cartNote('You can carry ' + cap + ' at most'); return; }
+  items[id] = q + 1; sfx.buy();
 }
-function doDone() { const s = myShopSlot(); if (s < 0) return; if (NET.role === 'client') send({ t: 'done' }); else shopDone(s); sfx.beep(520); }
+function cartLess(id) { const items = cartItems(myShopSlot()); if (!items[id]) return; if (--items[id] <= 0) delete items[id]; sfx.click(); }
+function cartRemove(id) { const items = cartItems(myShopSlot()); delete items[id]; sfx.click(); }
+function doDone() {   // checkout: pay for the cart and finish shopping
+  const s = myShopSlot(); if (s < 0) return;
+  const items = cartItems(s), list = Object.keys(items).map(id => [id, items[id]]);
+  if (cartTotal(items) > myStock(s).cash) { cartNote('The cart costs more than your cash'); return; }
+  if (NET.role === 'client') send({ t: 'checkout', items: list }); else checkout(s, list);
+  cart = { slot: -1, round: -1, items: {} };
+  sfx.beep(520);
+}
 
 function localInput(dt) {
   const t = myTurnTank();
@@ -1134,6 +1160,7 @@ function onKey(code) {
     else if (code === 'ArrowDown' || code === 'KeyS') shopSel = (shopSel + SHOP_COLS) % SHOP.length;
     else if (code === 'ArrowUp' || code === 'KeyW') shopSel = (shopSel + SHOP.length - SHOP_COLS) % SHOP.length;
     else if (code === 'Space') doBuy(SHOP[shopSel].id);
+    else if (code === 'Minus' || code === 'Backspace' || code === 'Delete') cartLess(SHOP[shopSel].id);
     else if (code === 'Enter') doDone();
   } else if (S.mode === 'matchEnd') {
     if (host && (code === 'Enter' || code === 'Space')) startMatch();
@@ -1662,14 +1689,15 @@ function drawShop() {
   const st = myStock(s);
   ctx.textAlign = 'left'; ctx.font = '900 30px Impact, "Arial Black", sans-serif'; ctx.fillStyle = PL[s].color;
   ctx.fillText(S.slots[s].name + "'s shop", 30, 52);
+  const items = cartItems(s), total = cartTotal(items), left = st.cash - total;
   ctx.textAlign = 'right'; ctx.fillStyle = '#7dffa0'; ctx.fillText('$' + st.cash, W - 30, 52);
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'left';
-  ctx.fillText('Tap an item to buy one, or its ? for details. Keyboard: arrows pick, Space buys, I shows details, Enter is done.', 30, 74);
+  ctx.fillText('Tap items to add them to your cart, or ? for details. You pay at checkout. Keys: Space adds, - removes, I details, Enter checks out.', 22, 74);
   SHOP.forEach((it, k) => {
-    const c = k % SHOP_COLS, row = (k / SHOP_COLS) | 0, x = 22 + c * 131, y = 84 + row * 84, w = 124, h = 78;
-    const owned = it.type === 'w' ? st.ammo[it.wi] : it.id === 'shield' ? st.shields : it.id === 'deflect' ? (st.deflects || 0) : st.chutes, afford = st.cash >= it.price;
+    const c = k % SHOP_COLS, row = (k / SHOP_COLS) | 0, x = 16 + c * 124, y = 84 + row * 84, w = 118, h = 78;
+    const owned = ownedOf(st, it), afford = left >= it.price, inCart = items[it.id] || 0;
     ctx.fillStyle = afford ? '#2c2531' : '#1d1920'; rr(x, y, w, h, 10); ctx.fill();
-    ctx.strokeStyle = k === shopSel && !isTouch ? '#ffd34d' : '#463c4c'; ctx.lineWidth = k === shopSel && !isTouch ? 3 : 2; rr(x, y, w, h, 10); ctx.stroke();
+    ctx.strokeStyle = inCart ? '#ffb34d' : k === shopSel && !isTouch ? '#ffd34d' : '#463c4c'; ctx.lineWidth = inCart || (k === shopSel && !isTouch) ? 3 : 2; rr(x, y, w, h, 10); ctx.stroke();
     const col = it.type === 'w' ? WEAPONS[it.wi].color : '#8fe9ff';
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 13, y + 17, 6, 0, TAU); ctx.fill();
     ctx.textAlign = 'left'; ctx.fillStyle = afford ? '#f3ece2' : '#7a7068'; fitText(it.name, x + 24, y + 22, w - 54, 13, 'bold');
@@ -1678,12 +1706,36 @@ function drawShop() {
     wrapLines(it.desc, w - 14, 2).forEach((ln, j) => ctx.fillText(ln, x + 7, y + 38 + j * 12));
     ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = afford ? '#7dffa0' : '#6b6258'; ctx.fillText('$' + it.price, x + 7, y + 70);
     ctx.textAlign = 'right'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('have ' + owned, x + w - 7, y + 70);
+    if (inCart) { ctx.fillStyle = '#ffb34d'; ctx.beginPath(); ctx.arc(x + 12, y + 17, 10, 0, TAU); ctx.fill(); ctx.fillStyle = '#1b1720'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+' + inCart, x + 12, y + 21); }
     uiButtons.push({ x: x + w - 34, y, w: 34, h: 32, act: () => { shopSel = k; infoFor = it.type === 'w' ? { wi: it.wi } : { id: it.id }; } });   // the ? opens the details
     uiButtons.push({ x, y, w, h, act: () => { shopSel = k; doBuy(it.id); } });
   });
-  button(W / 2 - 110, 430, 220, 48, 'Done shopping (Enter)', doDone, 'primary');
+  // the cart
+  const cx = 766, cw = W - cx - 8, ids = Object.keys(items);
+  ctx.fillStyle = '#1e1a24'; rr(cx, 84, cw, 450, 10); ctx.fill(); ctx.strokeStyle = '#ffb34d'; ctx.lineWidth = 2; rr(cx, 84, cw, 450, 10); ctx.stroke();
+  ctx.textAlign = 'left'; ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#ffb34d'; ctx.fillText('Your cart', cx + 12, 106);
+  if (!ids.length) { ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; wrapLines('Empty. Tap items on the left to add them.', cw - 24, 3).forEach((ln, j) => ctx.fillText(ln, cx + 12, 132 + j * 16)); }
+  const rowsFit = 6;
+  ids.slice(0, rowsFit).forEach((id, j) => {
+    const it = SHOP.find(x => x.id === id), y = 116 + j * 46, q = items[id];
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f3ece2'; fitText(it.name, cx + 10, y + 14, cw - 70, 13, 'bold');
+    ctx.textAlign = 'right'; ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#7dffa0'; ctx.fillText('$' + it.price * q, cx + cw - 10, y + 14);
+    button(cx + 8, y + 20, 30, 24, '-', () => cartLess(id), '');
+    ctx.textAlign = 'center'; ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.fillText(String(q), cx + 52, y + 37);
+    button(cx + 66, y + 20, 30, 24, '+', () => doBuy(id), '');
+    button(cx + cw - 70, y + 20, 62, 24, 'Remove', () => cartRemove(id), '');
+  });
+  if (ids.length > rowsFit) { ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText('and ' + (ids.length - rowsFit) + ' more', cx + 12, 116 + rowsFit * 46 + 8); }
+  ctx.textAlign = 'left'; ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#f3ece2';
+  ctx.fillText('Total', cx + 12, 418); ctx.fillText('Cash', cx + 12, 438); ctx.fillText('Left after', cx + 12, 458);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#ffb34d'; ctx.fillText('$' + total, cx + cw - 12, 418);
+  ctx.fillStyle = '#d8cfc4'; ctx.fillText('$' + st.cash, cx + cw - 12, 438);
+  ctx.fillStyle = left >= 0 ? '#7dffa0' : '#e8553f'; ctx.fillText('$' + left, cx + cw - 12, 458);
+  button(cx + 8, 470, cw - 16, 54, ids.length ? 'Checkout (Enter)' : 'Done, buy nothing', doDone, 'primary');
+  if (cartMsg && performance.now() - cartMsgT < 1800) { ctx.textAlign = 'center'; ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#e8553f'; ctx.fillText(cartMsg, 388, 436); }
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
-  ctx.fillText('Light Shells are always unlimited. Shields and Deflectors switch on at the start of the next round; parachutes open by themselves.', W / 2, 505);
+  ctx.fillText('Light Shells are always unlimited. Shields and Deflectors switch on next round;', 388, 470);
+  ctx.fillText('parachutes open by themselves. Anything you buy carries into later rounds.', 388, 488);
 }
 
 // ---- weapon details
@@ -1723,6 +1775,20 @@ function powerMeter(x, y, w, h, pow, cap) {
   }
 }
 function powCap() { const cur = S.tanks[S.turn]; return cur ? maxPow(cur) : 100; }
+// ---- keep the screen from going to sleep while the game is open (where the browser allows it)
+let wakeLock = null, wakeAsk = false;
+function keepAwake() {
+  try {
+    if (wakeLock || wakeAsk || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+    wakeAsk = true;
+    navigator.wakeLock.request('screen').then(l => { wakeLock = l; wakeAsk = false; l.addEventListener('release', () => { wakeLock = null; }); }, () => { wakeAsk = false; });
+  } catch (e) { wakeAsk = false; }
+}
+if (document.addEventListener) {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+  for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, keepAwake, { passive: true });
+}
+keepAwake();
 // ---- full screen (phones need a tap to allow it)
 function canFullscreen() { return !!(isTouch && document.fullscreenEnabled && !document.fullscreenElement); }
 function goFullscreen() {
@@ -1912,5 +1978,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
+  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();

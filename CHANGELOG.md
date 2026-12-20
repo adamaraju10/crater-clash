@@ -4,6 +4,8 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- The shop is now a real cart: tap items to add them, change amounts with + and -, or remove them. The cart shows the total, your cash and what's left, and nothing is paid until Checkout. You can't check out over budget. Online, each player has their own cart and the host charges it at checkout.
+- The screen stays awake while the game is open, on browsers that allow it.
 - Commentary: a big line pops up for a couple of seconds on direct hits, knockouts, hitting yourself, multi-kills, nuke kills, near misses, shells off the screen, falls, three hits in a row, Deflector saves and the round winner (with a special line for winning on a scratch of health). Lines use the real player names, and every device in an online game sees the same line. The lines live in one block at the top of game.js, so more are easy to add.
 - Up to 10 players, on one device or online, with two new tanks (Sand and Slate). The health strip uses two rows when there are more than 6 tanks.
 - New shop item, the Deflector: a force field that bends enemy shells away so they land off to the side. It wears out after 3 shells, and Big Nukes and Doomsday Shells partly punch through.
