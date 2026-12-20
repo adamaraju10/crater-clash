@@ -24,7 +24,17 @@ The host's browser runs the game, so the host keeps the page open. If someone le
 - **Fire:** Space
 - **Phone or mouse:** drag from your tank to aim, use the buttons along the bottom, tap FIRE
 
-On the setup screen, click a seat (or press 1 to 8) to make it a player, a bot or empty. R changes the number of rounds.
+On the setup screen, click a seat (or press 1 to 8) to make it a player, a bot or empty. H hosts an online room and J joins one.
+
+## Match settings
+
+Press **Settings (S)** on the setup screen. Each setting can be fixed or left on **Random**, which picks a new one every round (the round banner and the top bar show what it picked). **Randomize all** puts every setting back on Random. Choices are remembered on that device, and the host's choices apply to everyone in an online room.
+
+- **Rounds:** 1, 3, 5, 7 or 10
+- **Wind:** off, calm, normal or wild
+- **Gravity:** moon, normal or heavy
+- **Hills:** flat, rolling or mountains
+- **Screen edges:** open (shells fly off), bounce, or wrap (out one side, in the other)
 
 ## Arsenal (the same for every tank)
 
@@ -44,4 +54,4 @@ On the setup screen, click a seat (or press 1 to 8) to make it a player, a bot o
 | Shield | Soaks up 50 damage in the next round |
 | Parachute | No damage from one fall |
 
-Everyone earns cash each round from damage dealt, knockouts and round wins, then restocks in the shop. Stock carries over between rounds. Wind changes every turn.
+Everyone earns cash each round from damage dealt, knockouts and round wins, then restocks in the shop. Stock carries over between rounds. Wind shifts a little every turn, unless it's set to off.

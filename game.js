@@ -5,7 +5,13 @@
 
 // ------------------------------------------------------------------ constants
 const W = 960, H = 600, TOP = 44, BAR = 58, FLOOR = H - BAR;
-const STEP = 1 / 60, G = 380, VS = 8.2, WINDK = 6, TR = 11;
+const STEP = 1 / 60, VS = 8.2, WINDK = 6, TR = 11;
+// match settings: each one can be a fixed choice or 'random' (rerolled every round)
+const OPTS = { wind: ['off', 'calm', 'normal', 'wild'], gravity: ['moon', 'normal', 'heavy'], hills: ['flat', 'rolling', 'mountains'], edges: ['open', 'bounce', 'wrap'] };
+const SET_LABEL = { wind: 'Wind', gravity: 'Gravity', hills: 'Hills', edges: 'Screen edges' };
+const WIND_MAX = { off: 0, calm: 4, normal: 12, wild: 24 }, WIND_STEP = { off: 0, calm: 1, normal: 4, wild: 8 };
+const GRAV = { moon: 170, normal: 380, heavy: 600 };
+const STORE_KEY = 'craterclash.settings.v1';
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const ROOM_PREFIX = 'craterclash-v1-';
 
@@ -91,12 +97,31 @@ const S = {
   mode: 'menu', // menu | play | roundEnd | shop | matchEnd
   slots: PL.map((p, i) => ({ kind: i < 2 ? 'human' : i < 4 ? 'bot' : 'off', owner: 'local', name: p.name })),
   rounds: 3, round: 0, wind: 0, turn: 0, turnNo: 0, phase: 'aim',
+  settings: { wind: 'random', gravity: 'random', hills: 'random', edges: 'random' },
+  cur: { wind: 'normal', gravity: 'normal', hills: 'rolling', edges: 'open' }, g: GRAV.normal,
   surf: new Float32Array(W), terrV: 0,
   tanks: [], stock: [], proj: [], booms: [], flames: [], texts: [],
   shopPending: [], roundWinner: -1, matchWinner: -1, flash: 0,
   nextId: 1, waitT: 0, endT: 0, bot: null,
 };
-let paused = false;
+let paused = false, showSettings = false;
+function loadSettings() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (!d) return;
+    for (const k of Object.keys(OPTS)) if (d.settings && (d.settings[k] === 'random' || OPTS[k].includes(d.settings[k]))) S.settings[k] = d.settings[k];
+    if ([1, 3, 5, 7, 10].includes(d.rounds)) S.rounds = d.rounds;
+  } catch (e) { /* storage unavailable */ }
+}
+function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ settings: S.settings, rounds: S.rounds })); } catch (e) { /* ignore */ } }
+function resolveSettings() {
+  for (const k of Object.keys(OPTS)) { const v = S.settings[k]; S.cur[k] = v === 'random' ? OPTS[k][(Math.random() * OPTS[k].length) | 0] : v; }
+  S.g = GRAV[S.cur.gravity];
+}
+function settingsText(o) {
+  return (o.wind === 'off' ? 'no wind' : o.wind + ' wind') + ', ' + o.gravity + ' gravity, ' + o.hills + (o.hills === 'mountains' ? '' : ' hills') + ', ' + o.edges + ' edges';
+}
+loadSettings();
 
 // ------------------------------------------------------------------ networking
 const NET = { role: 'local', peer: null, conns: [], hostConn: null, code: '', mySlot: -1, status: '', snapT: 0, joinCode: '', lastSnapAt: 0 };
@@ -224,7 +249,7 @@ function send(msg) { if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(ms
 
 function packState(withSurf) {
   return {
-    mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, turn: S.turn, turnNo: S.turnNo, phase: S.phase,
+    mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase,
     slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
     tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen })),
     stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, wins: st.wins, kills: st.kills, earn: st.earn })),
@@ -238,7 +263,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -259,8 +284,11 @@ function broadcast(dt) {
 
 // ------------------------------------------------------------------ terrain
 function genTerrain() {
-  const base = rand(290, 380), a = [rand(45, 95), rand(18, 45), rand(5, 14)], f = [rand(0.7, 1.7), rand(2.5, 5), rand(8, 14)], ph = [rand(0, TAU), rand(0, TAU), rand(0, TAU)];
-  for (let x = 0; x < W; x++) { let y = base; for (let k = 0; k < 3; k++) y += a[k] * Math.sin(x / W * TAU * f[k] + ph[k]); S.surf[x] = clamp(y, TOP + 110, FLOOR - 26); }
+  const h = S.cur.hills;
+  const base = h === 'flat' ? rand(380, 430) : h === 'mountains' ? rand(300, 360) : rand(290, 380);
+  const a = h === 'flat' ? [rand(4, 9), rand(2, 4), 0] : h === 'mountains' ? [rand(120, 165), rand(40, 70), rand(8, 16)] : [rand(45, 95), rand(18, 45), rand(5, 14)];
+  const f = [rand(0.7, 1.7), rand(2.5, 5), rand(8, 14)], ph = [rand(0, TAU), rand(0, TAU), rand(0, TAU)];
+  for (let x = 0; x < W; x++) { let y = base; for (let k = 0; k < 3; k++) y += a[k] * Math.sin(x / W * TAU * f[k] + ph[k]); S.surf[x] = clamp(y, TOP + (h === 'mountains' ? 70 : 110), FLOOR - 26); }
   S.terrV++;
 }
 function groundAt(x) { let m = FLOOR; for (let k = Math.max(0, (x | 0) - 8); k <= Math.min(W - 1, (x | 0) + 8); k++) if (S.surf[k] < m) m = S.surf[k]; return m; }
@@ -290,6 +318,7 @@ function startMatch() {
   startRound();
 }
 function startRound() {
+  resolveSettings();
   genTerrain();
   const act = activeSlots();
   for (let k = act.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [act[k], act[j]] = [act[j], act[k]]; }
@@ -305,10 +334,11 @@ function startRound() {
   S.tanks.sort((a, b) => a.i - b.i);
   S.terrV++;
   S.proj = []; S.booms = []; S.flames = []; S.texts = [];
-  S.wind = Math.round(rand(-8, 8));
+  S.wind = Math.round(rand(-1, 1) * WIND_MAX[S.cur.wind]);
   S.turn = S.round % S.tanks.length; S.turnNo++; S.phase = 'aim'; S.bot = null; S.waitT = 0;
   S.roundWinner = -1; S.mode = 'play';
-  addText(W / 2, TOP + 60, 'Round ' + (S.round + 1) + ' of ' + S.rounds, '#ffd34d');
+  addText(W / 2, TOP + 60, 'Round ' + (S.round + 1) + ' of ' + S.rounds, '#ffd34d', 3.5);
+  addText(W / 2, TOP + 82, settingsText(S.cur), '#8fe9ff', 3.5);
 }
 function nextTurn() {
   const alive = S.tanks.filter(t => t.alive);
@@ -316,7 +346,8 @@ function nextTurn() {
   let k = S.turn;
   for (let n = 0; n < S.tanks.length; n++) { k = (k + 1) % S.tanks.length; if (S.tanks[k].alive) break; }
   S.turn = k; S.turnNo++; S.phase = 'aim'; S.bot = null; S.waitT = 0;
-  S.wind = clamp(Math.round(S.wind + rand(-4, 4)), -12, 12);
+  const wm = WIND_MAX[S.cur.wind], ws = WIND_STEP[S.cur.wind];
+  S.wind = clamp(Math.round(S.wind + rand(-ws, ws)), -wm, wm);
 }
 function endRound() {
   const alive = S.tanks.filter(t => t.alive);
@@ -377,7 +408,7 @@ function botShop(slot) {
 }
 
 // ------------------------------------------------------------------ combat (host)
-function addText(x, y, t, c) { S.texts.push({ x, y, t, c, life: 1.8 }); if (S.texts.length > 30) S.texts.shift(); }
+function addText(x, y, t, c, life) { S.texts.push({ x, y, t, c, life: life || 1.8 }); if (S.texts.length > 30) S.texts.shift(); }
 function addBoom(x, y, r, color, nuke, kill) { S.booms.push({ id: S.nextId++, x, y, r, t: 0, dur: nuke ? 1.3 : kill ? 0.7 : 0.5, nuke: !!nuke, color, kill: !!kill }); if (nuke) S.flash = 1; }
 function hurt(t, amt, by) {
   if (!t.alive || amt <= 0) return;
@@ -423,11 +454,20 @@ function fire(t) {
   S.proj.push({ id: S.nextId++, x: t.x + c * 18, y: t.y - 13 - s * 18, vx: c * v, vy: -s * v, w, owner: t, age: 0, bounces: 0, rolling: false });
   S.phase = 'resolve'; S.waitT = 0; S.bot = null;
 }
+function edgeWrapBounce(p) {
+  if (S.cur.edges === 'wrap') { p.x = ((p.x % W) + W) % W; return true; }
+  if (S.cur.edges === 'bounce') { p.x = p.x < 0 ? -p.x : 2 * (W - 1) - p.x; p.x = clamp(p.x, 0, W - 1); p.vx = -p.vx * 0.85; return true; }
+  return false;
+}
 function stepProj(p, dt) {
   if (p.rolling) {
     p.rollT += dt;
-    const nx = p.x + p.dir * 150 * dt;
-    if (nx < 0 || nx >= W) { p.dead = true; return; }
+    let nx = p.x + p.dir * 150 * dt;
+    if (nx < 0 || nx >= W) {
+      if (S.cur.edges === 'wrap') nx = (nx + W) % W;
+      else if (S.cur.edges === 'bounce') { p.dir = -p.dir; nx = clamp(p.x, 0, W - 1); }
+      else { p.dead = true; return; }
+    }
     const ns = S.surf[nx | 0];
     if ((ns < p.y - 1.2 && p.rollT > 0.08) || p.rollT > 4) { detonate(p, p.x, p.y); return; }
     p.x = nx; p.y = ns; p.vx = p.dir * 150; p.vy = 0;
@@ -435,8 +475,9 @@ function stepProj(p, dt) {
     return;
   }
   p.age += dt;
-  p.vx += S.wind * WINDK * dt; p.vy += G * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-  if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
+  p.vx += S.wind * WINDK * dt; p.vy += S.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+  if ((p.x < 0 || p.x >= W) && edgeWrapBounce(p)) { /* kept in play */ }
+  else if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
   if (p.w.kind === 'cluster' && p.vy > 0) {
     p.dead = true;
     for (let k = 0; k < 6; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + (k - 2.5) * 34, vy: p.vy + rand(-20, 30), w: CLUSTER_CHILD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true });
@@ -470,7 +511,7 @@ function settleTanks(dt) {
     if (t.y < g - 0.5) {
       if (!t.falling) { t.falling = true; t.fallFrom = t.y; t.fallV = 0; }
       if (t.alive && !t.chuteOpen && g - t.fallFrom > 30 && S.stock[t.i].chutes > 0) { S.stock[t.i].chutes--; t.chuteOpen = true; addText(t.x, t.y - 40, 'parachute', '#ffffff'); }
-      t.fallV = t.chuteOpen ? Math.min(70, t.fallV + G * dt) : t.fallV + G * dt;
+      t.fallV = t.chuteOpen ? Math.min(70, t.fallV + S.g * dt) : t.fallV + S.g * dt;
       t.y = Math.min(g, t.y + t.fallV * dt);
       falling = true;
     } else {
@@ -490,9 +531,13 @@ function settleTanks(dt) {
 function simLand(t, angDeg, pow) {
   const a = angDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   let x = t.x + c * 18, y = t.y - 13 - s * 18, vx = c * pow * VS, vy = -s * pow * VS;
-  for (let k = 0; k < 1100; k++) {
-    vx += S.wind * WINDK * STEP; vy += G * STEP; x += vx * STEP; y += vy * STEP;
-    if (x < 0 || x >= W) return null;
+  for (let k = 0; k < 1300; k++) {
+    vx += S.wind * WINDK * STEP; vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    if (x < 0 || x >= W) {
+      if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
+      else if (S.cur.edges === 'bounce') { x = clamp(x < 0 ? -x : 2 * (W - 1) - x, 0, W - 1); vx = -vx * 0.85; }
+      else return null;
+    }
     const sf = S.surf[x | 0];
     if (y >= sf || y >= FLOOR) return { x, y: Math.min(y, sf) };
     if (k > 18) for (const o of S.tanks) if (o.alive && Math.hypot(o.x - x, o.y - 7 - y) < TR) return { x, y };
@@ -507,7 +552,8 @@ function planBot(t) {
   const tx = target.x, ty = target.y - 7, right = tx > t.x;
   let best = { err: 1e9, ang: right ? 50 : 130, pow: 60, land: null };
   const tryShot = (a, p) => { const l = simLand(t, a, p); if (!l) return; const err = Math.abs(l.x - tx) + Math.abs(l.y - ty) * 0.4; if (err < best.err) best = { err, ang: a, pow: p, land: l }; };
-  for (let a = right ? 14 : 98; a <= (right ? 82 : 166); a += 3) for (let p = 22; p <= 100; p += 3) tryShot(a, p);
+  const open = S.cur.edges === 'open';
+  for (let a = open ? (right ? 14 : 98) : 8; a <= (open ? (right ? 82 : 166) : 172); a += 3) for (let p = 22; p <= 100; p += 3) tryShot(a, p);
   const b0 = best;
   for (let da = -2; da <= 2; da += 0.5) for (let dp = -2; dp <= 2; dp += 0.5) tryShot(clamp(b0.ang + da, 0, 180), clamp(b0.pow + dp, 5, 100));
   const land = best.land || { x: tx, y: ty };
@@ -628,6 +674,14 @@ function onKey(code) {
   const host = NET.role !== 'client';
   if (S.mode === 'menu') {
     if (!host) return;
+    if (showSettings) {
+      const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
+      if (k === 0) cycleRounds(); else if (k > 0) cycleSetting(Object.keys(OPTS)[k - 1]);
+      else if (code === 'KeyR') randomizeAll();
+      else if (code === 'Enter' || code === 'Escape' || code === 'KeyS') showSettings = false;
+      return;
+    }
+    if (code === 'KeyS') { showSettings = true; return; }
     const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(code);
     if (n >= 0) cycleSlot(n);
     else if (code === 'KeyR') cycleRounds();
@@ -660,7 +714,10 @@ function onKey(code) {
 const MODES = ['human', 'bot', 'off'];
 function cycleSlot(n) { const s = S.slots[n]; if (s.owner !== 'local') return; s.kind = MODES[(MODES.indexOf(s.kind) + 1) % 3]; sfx.beep(520); }
 const ROUND_OPTS = [1, 3, 5, 7, 10];
-function cycleRounds() { S.rounds = ROUND_OPTS[(ROUND_OPTS.indexOf(S.rounds) + 1) % ROUND_OPTS.length]; sfx.beep(600); }
+function cycleRounds() { S.rounds = ROUND_OPTS[(ROUND_OPTS.indexOf(S.rounds) + 1) % ROUND_OPTS.length]; saveSettings(); sfx.beep(600); }
+function setSetting(k, v) { S.settings[k] = v; saveSettings(); sfx.beep(560); }
+function cycleSetting(k) { const all = ['random'].concat(OPTS[k]); setSetting(k, all[(all.indexOf(S.settings[k]) + 1) % all.length]); }
+function randomizeAll() { for (const k of Object.keys(OPTS)) S.settings[k] = 'random'; saveSettings(); sfx.beep(700); }
 
 // pointer: buttons, hold-to-repeat bar buttons, and drag-to-aim
 function toLogical(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
@@ -715,6 +772,7 @@ function fxScan(dt) {
     let tr = trails.get(p.id); if (!tr) { tr = []; trails.set(p.id, tr); }
     const age = NET.role === 'client' ? Math.min(0.12, (performance.now() - NET.lastSnapAt) / 1000) : 0;
     p.dx = p.x + p.vx * age; p.dy = p.y + p.vy * age;
+    if (tr.length >= 2 && Math.abs(tr[tr.length - 2] - p.dx) > W / 2) tr.length = 0;
     tr.push(p.dx, p.dy); if (tr.length > 80) tr.splice(0, 2);
   }
   for (const id of trails.keys()) if (!ids.has(id)) trails.delete(id);
@@ -848,7 +906,8 @@ function drawHUD() {
     ctx.fillStyle = '#8fe9ff'; ctx.beginPath(); ctx.moveTo(W / 2 + d * (L / 2 + 7), y); ctx.lineTo(W / 2 + d * L / 2, y - 5); ctx.lineTo(W / 2 + d * L / 2, y + 5); ctx.fill();
   }
   ctx.textAlign = 'right'; ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#d8cfc4';
-  ctx.fillText('Round ' + (S.round + 1) + ' of ' + S.rounds + (NET.code ? '   Room ' + NET.code : ''), W - 14, 27);
+  ctx.fillText('Round ' + (S.round + 1) + ' of ' + S.rounds + (NET.code ? '   Room ' + NET.code : ''), W - 14, 19);
+  ctx.font = '11px sans-serif'; ctx.fillStyle = '#8fe9ff'; ctx.fillText(settingsText(S.cur), W - 14, 36);
 }
 
 function drawBar() {
@@ -872,6 +931,30 @@ function drawBar() {
   button(724, y, 44, h, '>', mine ? () => cycleWeapon(1) : null, sty);
   if (mine) button(780, y, 172, h, 'FIRE', doFire, 'primary');
   else { const s = cur && S.slots[cur.i]; button(780, y, 172, h, s ? 'Waiting: ' + s.name : 'Waiting', null, 'off'); }
+}
+
+function drawSettings() {
+  if (!sky) sky = buildSky();
+  ctx.drawImage(sky, 0, 0, W, H);
+  ctx.fillStyle = 'rgba(10,8,14,.75)'; ctx.fillRect(0, 0, W, H);
+  bigText('MATCH SETTINGS', 62, 44, '#ffd34d');
+  ctx.font = '13px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.textAlign = 'center';
+  ctx.fillText('Random lets the game pick a new one every round. Your choices are remembered on this device.', W / 2, 92);
+  const rows = [['Rounds', ROUND_OPTS.map(String), String(S.rounds), v => { S.rounds = +v; saveSettings(); sfx.beep(600); }]]
+    .concat(Object.keys(OPTS).map(k => [SET_LABEL[k], ['random'].concat(OPTS[k]), S.settings[k], v => setSetting(k, v)]));
+  rows.forEach(([label, opts, cur, set], r) => {
+    const y = 116 + r * 70;
+    ctx.textAlign = 'left'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = '#f3ece2';
+    ctx.fillText((r + 1) + '  ' + label, 40, y + 29);
+    opts.forEach((o, k) => {
+      const x = 230 + k * 140, name = o === 'random' ? 'Random' : o[0].toUpperCase() + o.slice(1);
+      button(x, y, 130, 44, name, () => set(o), o === cur ? 'primary' : '');
+    });
+  });
+  button(W / 2 - 230, 500, 210, 48, 'Randomize all (R)', randomizeAll, '');
+  button(W / 2 + 20, 500, 210, 48, 'Done (Enter)', () => { showSettings = false; }, 'primary');
+  ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
+  ctx.fillText('Keys 1 to 5 step through each row. Moon gravity makes long floaty shots; wrap sends shells out one side and in the other.', W / 2, 575);
 }
 
 function drawMenu() {
@@ -899,8 +982,9 @@ function drawMenu() {
     ctx.fillText(client ? (i === NET.mySlot ? 'this is you' : '') : online ? 'joined from another device' : 'tap to change', x + 74, y + 84);
     if (!client && !online) uiButtons.push({ x, y, w, h, act: () => cycleSlot(i) });
   }
-  ctx.textAlign = 'center'; ctx.font = '13px sans-serif'; ctx.fillStyle = '#a99d90';
-  const by = 350;
+  const by = 352;
+  ctx.textAlign = 'center'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#8fe9ff';
+  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 '), W / 2, 343);
   if (client) {
     ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#f3ece2';
     ctx.fillText('You are in room ' + NET.code + ' as ' + (S.slots[NET.mySlot] ? S.slots[NET.mySlot].name : '...') + '.', W / 2, by + 20);
@@ -908,7 +992,7 @@ function drawMenu() {
     button(W / 2 - 90, by + 64, 180, 40, 'Leave room', () => leaveOnline(''), '');
   } else {
     const ok = activeSlots().length >= 2;
-    button(70, by, 190, 46, 'Rounds: ' + S.rounds + ' (R)', cycleRounds, '');
+    button(70, by, 190, 46, 'Settings (S)', () => { showSettings = true; }, '');
     button(275, by, 190, 46, ok ? 'START (Enter)' : 'Need 2 tanks', startMatch, ok ? 'primary' : 'off');
     if (NET.role === 'host') {
       button(480, by, 190, 46, 'Copy join link', () => { try { navigator.clipboard.writeText(joinLink()); NET.status = 'Join link copied.'; } catch (e) { NET.status = joinLink(); } }, '');
@@ -984,7 +1068,7 @@ function draw(dt) {
   uiButtons = [];
   ctx.setTransform(view, 0, 0, view, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  if (S.mode === 'menu') { drawMenu(); return; }
+  if (S.mode === 'menu') { if (showSettings && NET.role !== 'client') drawSettings(); else drawMenu(); return; }
   if (S.mode === 'shop') { drawShop(); return; }
   if (shake > 0) ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
   drawWorld(dt);
