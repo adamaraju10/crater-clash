@@ -1,12 +1,17 @@
 # Crater Clash
 
-**Version 1.0** (see [CHANGELOG.md](CHANGELOG.md))
+### [▶ Play now: nturaga.github.io/crater-clash](https://nturaga.github.io/crater-clash/)
 
-An original turn-based tank artillery game for 2 to 10 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can take any seat.
+Free, in your browser, on a laptop, tablet or phone. No download, no sign-up.
 
-**Play:** https://nturaga.github.io/crater-clash/
+![A Crater Clash match: four tanks on rolling hills trade shots, a heavy shell lands a direct hit, a cluster bomb rains down, and a Mini Nuke knocks out a tank in slow motion](docs/gameplay.gif)
 
-**Code:** https://github.com/nturaga/crater-clash
+**How to play**
+1. Open the link, type your name and tap **Play on this device**, or **Host a game** and send your friends the invite.
+2. On your turn, drag (or use the arrows) to set the angle and power, pick a weapon, and tap **FIRE**. Watch the wind.
+3. Hit the other tanks, spend your winnings in the shop between rounds, and be the last tank standing.
+
+**Version 1.0** (see [CHANGELOG.md](CHANGELOG.md)). An original turn-based tank artillery game for 2 to 10 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can take any seat.
 
 ## Quick start
 

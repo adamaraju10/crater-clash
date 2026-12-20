@@ -4,6 +4,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- The README opens with a short gameplay GIF (docs/gameplay.gif), a big Play now link and three steps on how to play.
 - A small "Tip the maker" button in the bottom-right corner of the start screen opens Nitesh's Ko-fi page (https://ko-fi.com/nturaga) in a new tab. It never shows during a match. The README has a short "Support the game" section with the same link.
 - Damage now follows the blast in a straight line: full damage on a direct hit or within a tank's width of the centre, half damage halfway to the edge, nothing at the edge. Before, a hidden curve and a 3-point minimum made glancing blasts hurt more than they looked.
 - The health bar shows each hit: the part just lost turns pale and drains away, matching the number that pops up over the tank.
