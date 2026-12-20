@@ -1463,8 +1463,8 @@ function drawLocalSetup() {
     ctx.globalAlpha = s.kind === 'off' ? 0.3 : 1;
     ctx.save(); ctx.translate(x + 36, y + 62); ctx.scale(1.8, 1.8); drawTank({ i, x: 0, y: 0, alive: true, hp: 100, shield: 0 }, 50, true); ctx.restore();
     ctx.globalAlpha = 1;
-    ctx.textAlign = 'left'; ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#f3ece2';
-    ctx.fillText((i + 1) + '  ' + s.name, x + 74, y + 34);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f3ece2';
+    fitText((i + 1) + '  ' + s.name, x + 74, y + 34, w - 80, 16, 'bold');
     ctx.font = '900 19px Impact, "Arial Black", sans-serif';
     ctx.fillStyle = s.kind === 'human' ? PL[i].color : s.kind === 'bot' ? '#a99d90' : '#5a524a';
     ctx.fillText(s.kind === 'human' ? 'PLAYER' : s.kind === 'bot' ? 'BOT' : 'OFF', x + 74, y + 62);
@@ -1481,7 +1481,7 @@ function drawLocalSetup() {
   ctx.fillText('On your turn: Left/Right or A/D aims, Up/Down or W/S sets power (Shift for fine), Q/E changes weapon, Space fires.', W / 2, 440);
   ctx.fillText('On a phone, hold it sideways: drag from your tank to aim or use the big side buttons, then tap FIRE.', W / 2, 460);
   ctx.fillStyle = '#a99d90';
-  ctx.fillText('Arsenal: ' + WEAPONS.map(w => w.name).join(', ') + ', plus Shields and Parachutes.', W / 2, 488);
+  ctx.fillText('Arsenal: ' + WEAPONS.length + ' weapons plus Shields, Parachutes and Deflectors. Tap a weapon\'s name, or ? in the shop, for details.', W / 2, 488);
   ctx.fillText('Earn cash from damage, direct hits, knockouts and wins, then restock in the shop. Hurt tanks fire with less power.', W / 2, 508);
   menuFooter();
 }
