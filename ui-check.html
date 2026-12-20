@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Crater Clash screen check</title>
+<style>body{margin:0;background:#000}iframe{width:844px;height:390px;border:0}</style></head>
+<body><iframe id="g"></iframe>
+<script>
+// Temporary page: shows the game at a sideways-phone size in a given state.
+const q = new URLSearchParams(location.search), view = q.get('view') || 'bounce';
+const f = document.getElementById('g');
+f.onload = () => setTimeout(() => {
+  const CC = f.contentWindow.CC, S = CC.S;
+  S.slots.forEach((s, i) => { s.kind = i < 2 ? 'human' : 'off'; s.owner = 'local'; });
+  S.settings.wind = 'off'; S.settings.hills = 'rolling'; S.settings.gravity = 'moon';
+  S.settings.edges = view === 'shop' ? 'bounce' : view;
+  CC.start();
+  if (view === 'shop') { S.mode = 'roundEnd'; S.stock.forEach(st => st.cash = 900); CC.goShop(); return; }
+  setTimeout(() => { const t = S.tanks[S.turn]; t.ang = 84; t.pow = 100; t.wi = 0; CC.aim.ang = 84; CC.aim.pow = 100; CC.fire(t); }, 800);
+}, 500);
+f.src = 'index.html?t=' + Date.now();
+</script></body></html>
