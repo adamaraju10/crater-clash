@@ -144,21 +144,32 @@ const WEAPONS = [
   { id: 'storm',   name: 'Storm Rod',      kind: 'storm',   r: 16,  dmg: 26,  price: 130, start: 0,  color: '#7ff0ff', desc: 'Lightning jumps to the 3 nearest tanks' },
   { id: 'quake',   name: 'Quake',          kind: 'quake',   r: 220, dmg: 20,  price: 180, start: 0,  color: '#c98b4a', desc: 'Shakes the ground so tanks fall' },
   { id: 'timer',   name: 'Time Bomb',      kind: 'timer',   r: 60,  dmg: 70,  price: 120, start: 0,  color: '#ffb02e', desc: 'Ticks, then a big blast next turn' },
+  { id: 'pilot',   name: 'Pilot Rocket',   kind: 'guided',  r: 30,  dmg: 50,  price: 200, start: 0,  color: '#ff8de0', desc: 'You steer it left and right while its fuel lasts' },
 ];
 const INFO = {"light": ["The basic shot. A small blast, and you never run out.", "Damage up to 30, small blast"], "heavy": ["A heavier shell with a bigger blast than the Light Shell.", "Damage up to 48, medium blast"], "mini": ["A small nuke. A wide blast that lights up the sky.", "Damage up to 62, wide blast"], "big": ["A big nuke. Clears out a huge crater and anything near it.", "Damage up to 80, huge blast"], "doom": ["The biggest blast in the game. Keep well clear of it yourself.", "Damage up to 110, enormous blast"], "cluster": ["Splits into 6 bomblets at the top of its arc, which rain down over an area.", "Up to 24 per bomblet"], "bounce": ["Bounces off the ground up to 3 times before it goes off. Good for reaching behind hills.", "Damage up to 42, medium blast"], "roll": ["Lands, then rolls downhill and blows up in a dip or against a tank.", "Damage up to 46, medium blast"], "fire": ["Splashes fire along the ground. Tanks standing in it keep burning for a few seconds.", "Small hit, then about 30 from the fire"], "mound": ["Piles a hill of dirt where it lands. Use it to bury a tank or build a wall.", "No damage"], "dig": ["Scoops out a big hole. Tanks above it drop in and can take fall damage.", "Light damage, big hole"], "seek": ["Flies like a normal shell, then steers toward the nearest tank on the way down.", "Damage up to 44, medium blast"], "skip": ["Skims low along the ground in two hops and goes off on the third touch.", "Damage up to 44, medium blast"], "drill": ["Burrows into the dirt where it lands and tunnels sideways, then erupts right under the first tank it reaches.", "Damage up to 58, medium blast"], "acid": ["Bursts into a cloud that drips acid on everything below it, now and on each of the next two turns.", "About 15 a turn to tanks under it"], "shove": ["A small blast with a big shockwave that pushes nearby tanks sideways, maybe off a ledge.", "Damage up to 14, plus any fall"], "strike": ["Marks the spot where it lands. Three shells drop on that spot before the next player aims.", "Up to 40 per shell"], "vortex": ["Pulls every nearby tank toward the spot where it lands, then pops in the middle of them.", "Damage up to 36 when it pops"], "storm": ["Lands with a crack, then lightning jumps to the three nearest tanks within reach.", "26 to each tank it reaches"], "quake": ["Shakes the ground over a wide area. The dirt drops away, so tanks fall and take damage.", "Up to 20, plus any fall"], "timer": ["Lands, or sticks to a tank it hits, and ticks. It goes off with a big blast before the next player aims.", "Damage up to 70, wide blast"]};
+INFO.pilot = ['A rocket you fly yourself. After you fire, hold Aim left or Aim right (or the arrow keys) to push it sideways for about 2.5 seconds, until the fuel bar runs out. Then it falls like a normal shell.', 'Damage up to 50, medium blast'];
+const PILOT_FUEL = 2.5, PILOT_PUSH = 160;
 const CLUSTER_CHILD = { id: 'bomblet', name: 'Bomblet', kind: 'blast', r: 20, dmg: 24, color: '#ff9a3c' };
 const STRIKE_CHILD = { id: 'strikeShell', name: 'Strike Shell', kind: 'blast', r: 30, dmg: 40, color: '#ff3b3b' };
 const SHOP_COLS = 6;
 const ITEMS = [{ id: 'shield', name: 'Shield', price: 120, desc: 'Soaks up 50 damage next round' },
                { id: 'chute', name: 'Parachute', price: 60, desc: 'No damage from one fall' },
-               { id: 'deflect', name: 'Deflector', price: 180, desc: 'Field that bends shells away, 3 times' }];
+               { id: 'deflect', name: 'Deflector', price: 180, desc: 'Field that bends shells away, 3 times' },
+               { id: 'plate', name: 'Blast Plating', price: 150, desc: 'Cuts blast damage by a third, up to 45' },
+               { id: 'coat', name: 'Heat Coat', price: 90, desc: 'No fire, acid or lightning damage for a round' },
+               { id: 'rebound', name: 'Rebound Spring', price: 200, desc: 'Sends the first direct hit back' }];
+const ITEM_FIELD = { shield: 'shields', chute: 'chutes', deflect: 'deflects', plate: 'plates', coat: 'coats', rebound: 'rebounds' };
 INFO.shield = ['A force field that switches on at the start of the next round and soaks up the first 50 damage.', 'Blocks 50 damage'];
 INFO.chute = ['Opens by itself when your tank falls, so the fall does no damage. One use each.', 'Stops one fall'];
 INFO.deflect = ['A force field that switches on at the start of the next round and pushes incoming enemy shells away, so they land off to the side. It weakens with each shell and wears out after 3. Big Nukes and Doomsday Shells are only partly turned aside.', 'Turns away 3 shells'];
+INFO.plate = ['Armor plates that switch on at the start of the next round. Every blast that reaches your tank does a third less damage, until the plating has saved 45 points. The P by your tank shows what is left.', 'Saves up to 45 blast damage'];
+INFO.coat = ['A heat-proof coat that switches on at the start of the next round and lasts the whole round. Fire, Acid Rain and Storm Rod lightning do no damage to you. The H by your tank shows it is on.', 'Blocks fire, acid and lightning'];
+INFO.rebound = ['A spring that switches on at the start of the next round. The first enemy shell that hits your tank directly bounces back the way it came, as your shell now. Rolling and tunnelling shells and Time Bombs are not bounced. The R by your tank shows it is ready.', 'Bounces back one direct hit'];
 const DEFLECT_R = 80;
+const AIM_HELP_PER_GAME = 2;   // dotted path for the first half of the shot, at most twice per player per game
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
 // a hurt tank can't fire as hard: full health keeps 100 power, almost dead tops out at 40
-const maxPow = t => t ? clamp(Math.round(40 + 60 * Math.max(0, Math.ceil(t.hp)) / 100), 40, 100) : 100;   // from the health number shown, so every screen agrees
+const maxPow = t => t ? S.sudden ? 100 : clamp(Math.round(40 + 60 * Math.max(0, Math.ceil(t.hp)) / 100), 40, 100) : 100;   // from the health number shown, so every screen agrees
 const SHOP = WEAPONS.slice(1).map((w, k) => ({ type: 'w', wi: k + 1, id: w.id, name: w.name, price: w.price, desc: w.desc }))
   .concat(ITEMS.map(it => ({ type: 'i', id: it.id, name: it.name, price: it.price, desc: it.desc })));
 const hasAmmo = n => n < 0 || n > 0;
@@ -406,7 +417,12 @@ function hostMsg(slot, d) {
     if (fin(d.pow)) t.pow = clamp(d.pow, 5, maxPow(t));
     if (fin(d.wi) && d.wi >= 0 && d.wi < WEAPONS.length && hasAmmo(S.stock[slot].ammo[d.wi])) t.wi = d.wi | 0;
     if (d.t === 'fire') fire(t);
-  } else if (d.t === 'buy' && typeof d.id === 'string') buy(slot, d.id);
+  } else if (d.t === 'help' && myTurn) useHelp(t);
+  else if (d.t === 'steer' && S.mode === 'play' && fin(d.d) && S.proj.some(p => p.w.kind === 'guided' && p.fuel > 0 && p.owner && p.owner.i === slot)) { S.steer = clamp(d.d | 0, -1, 1); S.steerSlot = slot; }
+  else if (d.t === 'offer' && d.give && typeof d.give.id === 'string') offerTrade(slot, d.to | 0, d.give, d.get);
+  else if (d.t === 'answer') answerTrade(slot, !!d.yes);
+  else if (d.t === 'cancelTrade') cancelTrade(slot);
+  else if (d.t === 'buy' && typeof d.id === 'string') buy(slot, d.id);
   else if (d.t === 'done') shopDone(slot);
   else if (d.t === 'checkout' && Array.isArray(d.items)) checkout(slot, d.items);
 }
@@ -473,9 +489,10 @@ function packState(withSurf) {
   return {
     mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase,
     slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
-    tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, dflash: t.dflash > 0 ? 1 : 0 })),
-    stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
-    proj: S.proj.map(p => ({ id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind })),
+    tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, dflash: t.dflash > 0 ? 1 : 0 })),
+    stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
+    helpTurn: S.helpTurn, sudden: !!S.sudden, trade: S.trade, tradeNote: S.tradeNote,
+    proj: S.proj.map(p => p.w.kind === 'guided' ? { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind, f: Math.round(p.fuel * 10) / 10, o: p.owner ? p.owner.i : -1 } : { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind }),
     booms: S.booms.map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), r: b.r, t: r1(b.t * 10) / 10, dur: b.dur, nuke: b.nuke, color: b.color, kill: b.kill, ring: b.ring, swirl: b.swirl, quake: b.quake })),
     flames: S.flames.map(f => ({ id: f.id, x0: f.x0 | 0, x1: f.x1 | 0, t: r1(f.t) })),
     clouds: S.clouds.map(c => ({ id: c.id, x0: c.x0 | 0, x1: c.x1 | 0, y: c.y | 0, rain: r1(c.rainT), turns: c.turns })),
@@ -491,7 +508,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -550,7 +567,7 @@ function addDirt(cx, cy, r) {
 }
 
 // ------------------------------------------------------------------ match flow (host)
-function newStock() { return { cash: 0, ammo: WEAPONS.map(w => w.start), shields: 0, chutes: 0, deflects: 0, wins: 0, kills: 0, dmg: 0, earn: 0 }; }
+function newStock() { return { cash: 0, ammo: WEAPONS.map(w => w.start), shields: 0, chutes: 0, deflects: 0, plates: 0, coats: 0, rebounds: 0, aimHelp: AIM_HELP_PER_GAME, wins: 0, kills: 0, dmg: 0, earn: 0 }; }
 function activeSlots() { return S.slots.map((s, i) => s.kind !== 'off' ? i : -1).filter(i => i >= 0); }
 function startMatch() {
   if (activeSlots().length < 2) { sfx.click(); return; }
@@ -570,21 +587,27 @@ function startRound() {
     const x = Math.round((k + 0.5) / n * W + rand(-1, 1) * (n > 6 ? 0.12 : 0.22) * W / n);
     let m = 0; for (let d = -12; d <= 12; d++) m += S.surf[clamp(x + d, 0, W - 1)]; m /= 25;
     for (let d = -12; d <= 12; d++) S.surf[clamp(x + d, 0, W - 1)] = m;
-    const st = S.stock[i]; let shield = 0, deflect = 0; if (st.shields > 0) { st.shields--; shield = 50; } if (st.deflects > 0) { st.deflects--; deflect = 3; }
-    return { i, x, y: m, hp: 100, ang: x < W / 2 ? 60 : 120, pow: 55, wi: 0, alive: true, shield, deflect, chuteOpen: false, falling: false, fallV: 0, fallFrom: 0, rdmg: 0, rkills: 0, rbonus: 0, burn: 0, mem: {} };
+    const st = S.stock[i]; let shield = 0, deflect = 0, plate = 0, coat = 0, rebound = 0; if (st.shields > 0) { st.shields--; shield = 50; } if (st.deflects > 0) { st.deflects--; deflect = 3; }
+    if (st.plates > 0) { st.plates--; plate = 45; } if (st.coats > 0) { st.coats--; coat = 1; } if (st.rebounds > 0) { st.rebounds--; rebound = 1; }
+    return { i, x, y: m, hp: 100, ang: x < W / 2 ? 60 : 120, pow: 55, wi: 0, alive: true, shield, deflect, plate, coat, rebound, chuteOpen: false, falling: false, fallV: 0, fallFrom: 0, rdmg: 0, rkills: 0, rbonus: 0, burn: 0, mem: {} };
   });
   S.tanks.sort((a, b) => a.i - b.i);
   S.terrV++;
   S.proj = []; S.booms = []; S.flames = []; S.clouds = []; S.marks = []; S.timers = []; S.bolts = []; S.pops = []; S.texts = []; S.slow = 1;
   S.wind = Math.round(rand(-1, 1) * WIND_MAX[S.cur.wind]);
   S.turn = S.round % S.tanks.length; S.turnNo++; S.phase = 'aim'; S.bot = null; S.waitT = 0;
-  S.roundWinner = -1; S.mode = 'play';
+  S.roundWinner = -1; S.mode = 'play'; S.quiet = 0; S.sudden = false; S.roundTurns = 0; S.hpSum = -1;
   addText(W / 2, TOP + 60, 'Round ' + (S.round + 1) + ' of ' + S.rounds, '#ffd34d', 3.5);
   addText(W / 2, TOP + 82, settingsText(S.cur), '#8fe9ff', 3.5);
 }
 function nextTurn() {
   const alive = S.tanks.filter(t => t.alive);
   if (alive.length <= 1) { endRound(); return; }
+  // No one hurt for a while (hurt tanks can't fire far): lift the power limit, and end a round that drags on far too long.
+  const hpSum = alive.reduce((a, t) => a + t.hp + (t.shield || 0), 0);
+  S.quiet = hpSum < S.hpSum - 0.5 ? 0 : (S.quiet || 0) + 1; S.hpSum = hpSum; S.roundTurns = (S.roundTurns || 0) + 1;
+  if (!S.sudden && S.quiet >= alive.length * 2 + 2) { S.sudden = true; addText(W / 2, TOP + 60, 'Sudden death: everyone fires at full power', '#ff8a5c', 3.5, true); }
+  if (S.roundTurns >= 90) { S.timeUp = true; endRound(); return; }
   if (S.marks.length || S.timers.length) { dropStrikes(); return; }   // marked spots and time bombs go off before the next player aims
   for (const c of S.clouds) if (c.turns > 0) { c.turns--; c.rainT = 2.2; }
   let k = S.turn;
@@ -604,7 +627,9 @@ function dropStrikes() {
 }
 function endRound() {
   const alive = S.tanks.filter(t => t.alive);
-  const w = alive.length === 1 ? alive[0] : null;
+  const w = alive.length === 1 ? alive[0] : S.timeUp && alive.length ? alive.slice().sort((a, b) => b.hp - a.hp)[0] : null;
+  if (S.timeUp && w) addText(W / 2, TOP + 60, "Time's up! " + S.slots[w.i].name + ' has the most health left.', '#ffd34d', 3.5);
+  S.timeUp = false;
   S.roundWinner = w ? w.i : -1;
   for (const t of S.tanks) {
     const st = S.stock[t.i];
@@ -627,18 +652,51 @@ function goShop() {
   S.mode = 'shop';
   if (!S.shopPending.length) nextRound();
 }
-function nextRound() { S.round++; S.shopPending = []; startRound(); }
+function nextRound() { S.round++; S.shopPending = []; S.trade = null; S.tradeNote = null; startRound(); }
 function buy(slot, id) {
   if (S.mode !== 'shop' || !S.shopPending.includes(slot)) return false;
   const it = SHOP.find(x => x.id === id), st = S.stock[slot];
   if (!it || !st || st.cash < it.price) return false;
   st.cash -= it.price;
-  if (it.type === 'w') st.ammo[it.wi] = Math.min(99, st.ammo[it.wi] + 1);
-  else if (it.id === 'shield') st.shields = Math.min(9, st.shields + 1);
-  else if (it.id === 'deflect') st.deflects = Math.min(9, (st.deflects || 0) + 1);
-  else st.chutes = Math.min(9, st.chutes + 1);
+  if (it.type === 'w') st.ammo[it.wi] = Math.min(99, (st.ammo[it.wi] || 0) + 1);
+  else { const f = ITEM_FIELD[it.id]; st[f] = Math.min(9, (st[f] || 0) + 1); }
   return true;
 }
+// ---- trading between rounds: one player offers one thing (cash or an item) for one thing (or as a gift); the other accepts or declines
+const TRADE_CASH = [25, 50, 100, 200];
+function tradeHas(st, g) {   // g = { id: '$' or a shop id, n }
+  if (!st || !g) return false;
+  if (g.id === '$') return TRADE_CASH.includes(g.n) && st.cash >= g.n;
+  const it = SHOP.find(x => x.id === g.id); return !!it && g.n === 1 && ownedOf(st, it) >= 1;
+}
+function tradeMove(from, to, g) {
+  if (!g) return;
+  if (g.id === '$') { from.cash -= g.n; to.cash += g.n; return; }
+  const it = SHOP.find(x => x.id === g.id);
+  if (it.type === 'w') { from.ammo[it.wi]--; to.ammo[it.wi] = Math.min(99, (to.ammo[it.wi] || 0) + 1); }
+  else { const f = ITEM_FIELD[it.id]; from[f]--; to[f] = Math.min(9, (to[f] || 0) + 1); }
+}
+function tradeName(g) { if (!g) return 'nothing'; if (g.id === '$') return '$' + g.n; const it = SHOP.find(x => x.id === g.id); return '1 ' + (it ? it.name : '?'); }
+function canTrade(a, b) { return S.mode === 'shop' && a !== b && S.shopPending.includes(a) && S.shopPending.includes(b) && S.slots[a] && S.slots[b] && S.slots[a].kind === 'human' && S.slots[b].kind === 'human'; }
+function cleanGood(g) { return g && typeof g.id === 'string' && fin(g.n) ? { id: g.id, n: g.n | 0 } : null; }
+function offerTrade(from, to, give, get) {   // host
+  give = cleanGood(give); get = cleanGood(get);
+  if (S.trade || !canTrade(from, to) || !give || !tradeHas(S.stock[from], give)) return;
+  if (get && !(tradeHas(S.stock[to], get))) return;
+  if (get && get.id === give.id) return;
+  S.trade = { id: S.nextId++, from, to, give, get };
+}
+function answerTrade(slot, yes) {   // host
+  const tr = S.trade; if (!tr || tr.to !== slot) return;
+  S.trade = null;
+  const a = S.stock[tr.from], b = S.stock[tr.to];
+  if (yes && canTrade(tr.from, tr.to) && tradeHas(a, tr.give) && (!tr.get || tradeHas(b, tr.get))) {
+    tradeMove(a, b, tr.give); tradeMove(b, a, tr.get);
+    S.tradeNote = { t: S.slots[tr.to].name + ' took the trade: ' + tradeName(tr.give) + (tr.get ? ' for ' + tradeName(tr.get) : ' as a gift') + '.', at: S.nextId++ };
+    sfx.buy();
+  } else S.tradeNote = { t: S.slots[tr.to].name + (yes ? " couldn't take the trade (something changed)." : ' said no to the trade.'), at: S.nextId++ };
+}
+function cancelTrade(slot) { if (S.trade && (S.trade.from === slot || slot < 0)) S.trade = null; }
 function checkout(slot, list) {
   if (S.mode !== 'shop' || !S.shopPending.includes(slot)) return;
   for (const e of list.slice(0, 40)) {
@@ -649,6 +707,7 @@ function checkout(slot, list) {
 }
 function shopDone(slot) {
   if (S.mode !== 'shop') return;
+  if (S.trade && (S.trade.from === slot || S.trade.to === slot)) S.trade = null;
   S.shopPending = S.shopPending.filter(x => x !== slot);
   if (!S.shopPending.length) nextRound();
 }
@@ -659,6 +718,9 @@ function botShop(slot) {
     if (st.chutes < 1 && st.cash >= 60 && Math.random() < 0.5) pick = 'chute';
     else if (st.shields < 1 && st.cash >= 120 && Math.random() < 0.35) pick = 'shield';
     else if (!st.deflects && st.cash >= 180 && Math.random() < 0.25) pick = 'deflect';
+    else if (!st.plates && st.cash >= 150 && Math.random() < 0.2) pick = 'plate';
+    else if (!st.coats && st.cash >= 90 && Math.random() < 0.12) pick = 'coat';
+    else if (!st.rebounds && st.cash >= 200 && Math.random() < 0.12) pick = 'rebound';
     else if (st.cash >= 500 && Math.random() < 0.3) pick = 'doom';
     else if (st.cash >= 250 && Math.random() < 0.35) pick = 'big';
     else { const opts = SHOP.filter(o => o.price <= st.cash && o.type === 'w' && o.id !== 'mound' && o.id !== 'dig'); if (opts.length) pick = opts[(Math.random() * opts.length) | 0].id; }
@@ -666,15 +728,17 @@ function botShop(slot) {
     const it = SHOP.find(x => x.id === pick);
     if (it.price > st.cash) continue;
     st.cash -= it.price;
-    if (it.type === 'w') st.ammo[it.wi]++; else if (it.id === 'shield') st.shields++; else if (it.id === 'deflect') st.deflects = (st.deflects || 0) + 1; else st.chutes++;
+    if (it.type === 'w') st.ammo[it.wi] = (st.ammo[it.wi] || 0) + 1; else { const f = ITEM_FIELD[it.id]; st[f] = (st[f] || 0) + 1; }
   }
 }
 
 // ------------------------------------------------------------------ combat (host)
 function addText(x, y, t, c, life, big) { S.texts.push({ x: clamp(x, 80, W - 80), y, t, c, life: life || 1.8, big: !!big }); if (S.texts.length > 30) S.texts.shift(); }
 function addBoom(x, y, r, color, nuke, kill) { S.booms.push({ id: S.nextId++, x, y, r, t: 0, dur: nuke ? 1.3 : kill ? 0.7 : 0.5, nuke: !!nuke, color, kill: !!kill }); if (nuke) S.flash = 1; }
-function hurt(t, amt, by) {
+function hurt(t, amt, by, kind) {
   if (!t.alive || amt <= 0) return;
+  if (kind === 'heat' && t.coat) return;   // Heat Coat
+  if ((kind || 'blast') === 'blast' && t.plate > 0) { const cut = Math.min(t.plate, amt / 3); t.plate -= cut; amt -= cut; if (cut >= 1) addText(t.x + 20, t.y - 64, 'plating -' + Math.round(cut), '#c8d0dc'); }
   if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; if (a >= 1) addText(t.x - 18, t.y - 52, 'shield -' + Math.round(a), '#8fe9ff'); if (amt <= 0) return; }
   amt = Math.min(amt, t.hp); t.hp -= amt;
   if (amt >= 1) addText(t.x, t.y - 40, '-' + Math.round(amt), '#ffb0a0');
@@ -750,7 +814,7 @@ function detonateNow(p, x, y) {
       const pts = [fx | 0, fy | 0]; for (let k = 1; k < 6; k++) pts.push((fx + (t.x - fx) * k / 6 + rand(-10, 10)) | 0, (fy + (t.y - 10 - fy) * k / 6 + rand(-10, 10)) | 0);
       pts.push(t.x | 0, (t.y - 10) | 0);
       S.bolts.push({ id: S.nextId++, pts, t: 0.6 });
-      hurt(t, w.dmg, by); fx = t.x; fy = t.y - 10;
+      hurt(t, w.dmg, by, 'heat'); fx = t.x; fy = t.y - 10;
     }
     if (!near.length) addText(x, y - 30, 'no tank in reach', '#7ff0ff');
     S.flash = Math.max(S.flash, 0.35);
@@ -789,6 +853,13 @@ function detonateNow(p, x, y) {
 }
 // A shell that touches a tank is a direct hit: bonus cash, and more if that hit knocks it out.
 function hitTank(p, t, y) {
+  if (t.rebound > 0 && p.owner && p.owner !== t && !p.rolling && !p.drilling && p.w.kind !== 'timer') {   // Rebound Spring
+    const back = p.owner; t.rebound--; p.safe = t;   // never comes back down on the tank that bounced it
+    p.vx = Math.sign((back.x - t.x) || -p.vx || 1) * Math.max(Math.abs(p.vx) * 0.9, 160); p.vy = -Math.max(Math.abs(p.vy) * 0.9, 220); p.owner = t; p.age = 0; p.fuel = 0;
+    const d = Math.hypot(p.x - t.x, p.y - (t.y - 7)) || 1; p.x = t.x + (p.x - t.x) / d * (TR + 3); p.y = t.y - 7 + (p.y - (t.y - 7)) / d * (TR + 3);
+    addText(t.x, t.y - 46, 'REBOUND!', '#ffe14d', 1.8, true); sfx.beep(990);
+    return;
+  }
   const by = p.owner, key = t.i, first = by && by !== t && !S.hitKeys.includes(key);
   if (p.w.kind === 'timer') { p.dead = true; S.timers.push({ x: t.x, y: t.y - 8, owner: by, stuck: t }); addText(t.x, t.y - 40, 'stuck!', '#ffb02e'); }
   else detonate(p, p.x, y === undefined ? p.y : y);
@@ -810,8 +881,18 @@ function fire(t) {
   S.lastShooter = t; S.shotHadHit = false;
   S.slowBudget = 1.5; S.hitKeys = []; S.shotKills = 0; S.selfHitShot = false; S.shotId = (S.shotId || 0) + 1;
   const w = WEAPONS[t.wi], a = t.ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), v = t.pow * VS;
-  S.proj.push({ id: S.nextId++, x: t.x + c * 18, y: t.y - 13 - s * 18, vx: c * v, vy: -s * v, w, owner: t, age: 0, bounces: 0, rolling: false, shot: S.shotId });
+  S.proj.push({ id: S.nextId++, x: t.x + c * 18, y: t.y - 13 - s * 18, vx: c * v, vy: -s * v, w, owner: t, age: 0, bounces: 0, rolling: false, shot: S.shotId, fuel: w.kind === 'guided' ? PILOT_FUEL : 0 });
+  S.steer = 0;
   S.phase = 'resolve'; S.waitT = 0; S.bot = null;
+}
+function steerFor(p) {
+  const o = p.owner; if (!o) return 0;
+  if (S.slots[o.i] && S.slots[o.i].kind === 'bot') {   // bots steer toward the nearest enemy below them
+    if (p.vy < 0) return 0;
+    let best = null, bd = 1e9; for (const t of S.tanks) if (t.alive && t !== o) { const d = Math.abs(t.x - p.x); if (d < bd) { bd = d; best = t; } }
+    return !best || bd < 12 ? 0 : Math.sign(best.x - p.x);
+  }
+  return S.steerSlot === o.i ? clamp(S.steer | 0, -1, 1) : 0;
 }
 function edgeWrapBounce(p) {
   if (S.cur.edges === 'wrap') { p.x = ((p.x % W) + W) % W; return true; }
@@ -853,6 +934,10 @@ function stepProj(p, dt) {
     for (const t of S.tanks) if (t.alive && t !== p.owner) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < bd) { bd = d; best = t; } }
     if (best) { const want = clamp((best.x - p.x) * 2.5, -320, 320); p.vx += (want - p.vx) * Math.min(1, 3 * dt); }
   }
+  if (p.w.kind === 'guided' && p.fuel > 0) {   // the shooter pushes it sideways while the fuel lasts
+    p.fuel = Math.max(0, p.fuel - dt);
+    p.vx += steerFor(p) * PILOT_PUSH * dt;
+  }
   for (const t of S.tanks) {   // Deflector field: one charge per enemy shot that heads into it
     if (!t.alive || t === p.owner) continue;
     const dx = p.x - t.x, dy = p.y - (t.y - 8), d = Math.hypot(dx, dy);
@@ -876,7 +961,7 @@ function stepProj(p, dt) {
     for (let k = 0; k < 6; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + (k - 2.5) * 34, vy: p.vy + rand(-20, 30), w: CLUSTER_CHILD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true, shot: p.shot });
     return;
   }
-  for (const t of S.tanks) if (t.alive && (t !== p.owner || p.age > 0.3) && Math.hypot(t.x - p.x, t.y - 7 - p.y) < TR) { hitTank(p, t); return; }
+  for (const t of S.tanks) if (t.alive && t !== p.safe && (t !== p.owner || p.age > 0.3) && Math.hypot(t.x - p.x, t.y - 7 - p.y) < TR) { hitTank(p, t); return; }
   const s = S.surf[p.x | 0];
   if (p.y >= s || p.y >= FLOOR) {
     if (p.w.kind === 'bounce' && p.bounces < 3) {
@@ -920,7 +1005,7 @@ function settleTanks(dt) {
       if (t.falling) {
         t.falling = false;
         const fd = t.y - t.fallFrom;
-        if (t.alive && !t.chuteOpen && fd > 25) hurt(t, (fd - 25) * 0.45, null);
+        if (t.alive && !t.chuteOpen && fd > 25) hurt(t, (fd - 25) * 0.45, null, 'fall');
         t.chuteOpen = false;
       }
     }
@@ -1008,13 +1093,13 @@ function update(dt) {
   S.proj = S.proj.filter(p => !p.dead);
   for (const f of S.flames) {
     f.t -= dt;
-    for (const t of S.tanks) if (t.alive && t.x >= f.x0 && t.x <= f.x1 && Math.abs(t.y - S.surf[t.x | 0]) < 24) { t.burn += 12 * dt; if (t.burn >= 4) { hurt(t, t.burn, f.owner); t.burn = 0; } }
+    for (const t of S.tanks) if (t.alive && t.x >= f.x0 && t.x <= f.x1 && Math.abs(t.y - S.surf[t.x | 0]) < 24) { t.burn += 12 * dt; if (t.burn >= 4) { hurt(t, t.burn, f.owner, 'heat'); t.burn = 0; } }
   }
   S.flames = S.flames.filter(f => f.t > 0);
   for (const c of S.clouds) {
     if (c.rainT <= 0) continue;
     c.rainT -= dt;
-    for (const t of S.tanks) if (t.alive && t.x >= c.x0 && t.x <= c.x1) { t.acid = (t.acid || 0) + 7 * dt; if (t.acid >= 3) { hurt(t, t.acid, c.owner); t.acid = 0; } }
+    for (const t of S.tanks) if (t.alive && t.x >= c.x0 && t.x <= c.x1) { t.acid = (t.acid || 0) + 7 * dt; if (t.acid >= 3) { hurt(t, t.acid, c.owner, 'heat'); t.acid = 0; } }
   }
   S.clouds = S.clouds.filter(c => c.rainT > 0 || c.turns > 0);
   for (const b of S.pops) { b.t -= dt; if (b.t <= 0) detonate({ w: b.w, owner: b.owner }, b.x, Math.min(b.y, S.surf[clamp(b.x | 0, 0, W - 1)])); }
@@ -1057,11 +1142,120 @@ function doFire() {
   if (NET.role === 'client') send({ t: 'fire', ang: aim.ang, pow: aim.pow, wi: aim.wi });
   else { pushAim(t); fire(t); }
 }
+// ---- Aim help: a dotted line along the first half of the shot's path, for the player whose turn it is.
+// Each player gets AIM_HELP_PER_GAME uses per game (not per round); one use lasts the whole turn. Bots never use it.
+function useHelp(t) {   // host
+  const st = S.stock[t.i];
+  if (!st || S.slots[t.i].kind !== 'human' || S.helpTurn === S.turnNo || !(st.aimHelp > 0)) return;
+  st.aimHelp--; S.helpTurn = S.turnNo; sfx.beep(880);
+}
+function doHelp() {
+  const t = myTurnTank(); if (!t) return;
+  if (S.helpTurn === S.turnNo || !(myStock(t.i).aimHelp > 0)) { sfx.click(); return; }
+  if (NET.role === 'client') send({ t: 'help' }); else useHelp(t);
+}
+function helpLabel(t, short) {
+  const n = t ? myStock(t.i).aimHelp || 0 : 0;
+  if (t && S.helpTurn === S.turnNo) return short ? 'Help on' : 'Aim help on';
+  return n > 0 ? (short ? 'Help (' + n + ')' : 'Aim help (' + n + ' left)') : (short ? 'Help 0' : 'Aim help used up');
+}
+function helpButton(x, y, w, h, short) {
+  const t = myTurnTank(); if (!t || S.slots[t.i].kind !== 'human') return;
+  const on = S.helpTurn === S.turnNo, n = myStock(t.i).aimHelp || 0;
+  button(x, y, w, h, helpLabel(t, short), on || n <= 0 ? null : doHelp, on ? '' : n > 0 ? '' : 'off');
+  if (on) { ctx.strokeStyle = '#8fe9ff'; ctx.lineWidth = 2; rr(x, y, w, h, 8); ctx.stroke(); }
+}
+function predictPath(t, ang, pow) {   // the same steps as a real shell, ignoring Seeker steering and Deflector fields
+  const a = ang * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), pts = [];
+  let x = t.x + c * 18, y = t.y - 13 - sn * 18, vx = c * pow * VS, vy = -sn * pow * VS;
+  for (let k = 0; k < 1300; k++) {
+    vx += S.wind * WINDK * STEP; vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    if (S.cur.edges === 'bounce' && y < TOP && vy < 0) { y = 2 * TOP - y; vy = -vy * 0.85; }
+    if (x < 0 || x >= W) {
+      if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
+      else if (S.cur.edges === 'bounce') { x = clamp(x < 0 ? -x : 2 * (W - 1) - x, 0, W - 1); vx = -vx * 0.85; }
+      else { pts.push(x, y); break; }
+    }
+    pts.push(x, y);
+    if (y >= S.surf[x | 0] || y >= FLOOR) break;
+    if (k > 18 && S.tanks.some(o => o.alive && Math.hypot(o.x - x, o.y - 7 - y) < TR)) break;
+  }
+  return pts;
+}
+function drawAimHelp(t) {
+  if (S.helpTurn !== S.turnNo) return;
+  const pts = predictPath(t, aim.ang, aim.pow), n = Math.floor(pts.length / 2 * 0.5);   // first half of the flight
+  ctx.fillStyle = 'rgba(143,233,255,.85)';
+  for (let k = 0; k < n; k += 4) { const x = pts[k * 2], y = pts[k * 2 + 1]; if (y < TOP) continue; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill(); }
+}
+// ---- trading screen (in the shop)
+let tradeUI = null;   // { to, gi, ki } while the offer panel is open
+function tradeOptions(st, withNothing) {
+  const o = withNothing ? [null] : [];
+  for (const n of TRADE_CASH) if (st && st.cash >= n) o.push({ id: '$', n });
+  if (st) for (const it of SHOP) if (ownedOf(st, it) >= 1 && !(it.type === 'w' && WEAPONS[it.wi].start < 0)) o.push({ id: it.id, n: 1 });
+  return o;
+}
+function tradePartners(me) { return S.shopPending.filter(i => i !== me && S.slots[i] && S.slots[i].kind === 'human'); }
+function openTrade() { const me = myShopSlot(); const ps = tradePartners(me); if (me < 0 || !ps.length || S.trade) { sfx.click(); return; } tradeUI = { to: ps[0], gi: 0, ki: 0 }; sfx.click(); }
+function sendOffer() {
+  const me = myShopSlot(); if (me < 0 || !tradeUI) return;
+  const give = tradeOptions(myStock(me), false)[tradeUI.gi], get = tradeOptions(myStock(tradeUI.to), true)[tradeUI.ki] || null;
+  if (!give) { sfx.click(); return; }
+  if (NET.role === 'client') send({ t: 'offer', to: tradeUI.to, give, get }); else offerTrade(me, tradeUI.to, give, get);
+  tradeUI = null; sfx.beep(700);
+}
+function sayTrade(yes) { const tr = S.trade; if (!tr) return; if (NET.role === 'client') send({ t: 'answer', yes }); else answerTrade(tr.to, yes); }
+function dropTrade() { const tr = S.trade; if (!tr) return; if (NET.role === 'client') send({ t: 'cancelTrade' }); else cancelTrade(tr.from); }
+function cycler(x, y, w, label, onPrev, onNext) {
+  button(x, y, 40, 40, '<', onPrev, ''); button(x + w - 40, y, 40, 40, '>', onNext, '');
+  ctx.fillStyle = '#2c2531'; rr(x + 46, y, w - 92, 40, 8); ctx.fill();
+  ctx.textAlign = 'center'; ctx.fillStyle = '#f3ece2'; fitText(label, x + w / 2, y + 26, w - 104, 16, 'bold'); ctx.textAlign = 'left';
+}
+function drawTrade() {   // drawn over the shop; returns true when it takes the screen
+  const tr = S.trade, me = myShopSlot();
+  const panel = (h, col) => { uiButtons = []; ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(-LAY.ox, 0, LAY.cw, LAY.ch); ctx.fillStyle = '#1e1a24'; rr(W / 2 - 300, 90, 600, h, 14); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 3; rr(W / 2 - 300, 90, 600, h, 14); ctx.stroke(); };
+  if (tr && isMine(tr.to)) {   // an offer for me (on one screen: pass the device)
+    panel(300, '#ffb34d');
+    ctx.textAlign = 'center'; ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = PL[tr.to].color; ctx.fillText(NET.role === 'client' ? 'Trade offer' : 'Pass to ' + S.slots[tr.to].name, W / 2, 132);
+    ctx.font = '18px sans-serif'; ctx.fillStyle = '#f3ece2';
+    ctx.fillText(S.slots[tr.from].name + ' offers you ' + tradeName(tr.give), W / 2, 178);
+    ctx.fillText(tr.get ? 'for your ' + tradeName(tr.get) + '.' : 'as a gift.', W / 2, 206);
+    button(W / 2 - 250, 280, 240, 70, 'Accept', () => sayTrade(true), 'primary');
+    button(W / 2 + 10, 280, 240, 70, 'Decline', () => sayTrade(false), '');
+    return true;
+  }
+  if (tr && isMine(tr.from)) {
+    panel(220, '#6b6258');
+    ctx.textAlign = 'center'; ctx.font = '18px sans-serif'; ctx.fillStyle = '#f3ece2';
+    ctx.fillText('Waiting for ' + S.slots[tr.to].name + ' to answer your offer:', W / 2, 150);
+    ctx.fillText(tradeName(tr.give) + (tr.get ? ' for ' + tradeName(tr.get) : ' as a gift'), W / 2, 180);
+    button(W / 2 - 110, 220, 220, 56, 'Cancel offer', dropTrade, '');
+    return true;
+  }
+  if (!tradeUI || me < 0) { tradeUI = null; return false; }
+  const ps = tradePartners(me); if (!ps.length) { tradeUI = null; return false; }
+  if (!ps.includes(tradeUI.to)) tradeUI.to = ps[0];
+  const gs = tradeOptions(myStock(me), false), ks = tradeOptions(myStock(tradeUI.to), true);
+  tradeUI.gi = clamp(tradeUI.gi, 0, Math.max(0, gs.length - 1)); tradeUI.ki = clamp(tradeUI.ki, 0, Math.max(0, ks.length - 1));
+  panel(400, '#ffb34d');
+  ctx.textAlign = 'center'; ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#ffb34d'; ctx.fillText('Trade', W / 2, 128);
+  ctx.textAlign = 'left'; ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#d8cfc4';
+  const L = W / 2 - 280, CW = 380, cx = W / 2 - 100;
+  ctx.fillText('With', L, 172); cycler(cx, 146, CW, S.slots[tradeUI.to].name, () => { tradeUI.to = ps[(ps.indexOf(tradeUI.to) - 1 + ps.length) % ps.length]; tradeUI.ki = 0; }, () => { tradeUI.to = ps[(ps.indexOf(tradeUI.to) + 1) % ps.length]; tradeUI.ki = 0; });
+  ctx.fillText('You give', L, 228); cycler(cx, 202, CW, gs.length ? tradeName(gs[tradeUI.gi]) : 'You have nothing to trade', () => { tradeUI.gi = (tradeUI.gi - 1 + gs.length) % Math.max(1, gs.length); }, () => { tradeUI.gi = (tradeUI.gi + 1) % Math.max(1, gs.length); });
+  ctx.fillText('You get', L, 284); cycler(cx, 258, CW, ks[tradeUI.ki] ? tradeName(ks[tradeUI.ki]) : 'nothing (a gift)', () => { tradeUI.ki = (tradeUI.ki - 1 + ks.length) % ks.length; }, () => { tradeUI.ki = (tradeUI.ki + 1) % ks.length; });
+  ctx.font = '13px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
+  ctx.fillText('You can only trade what you already own. Your cart is paid at checkout.', W / 2, 330);
+  button(W / 2 - 250, 400, 240, 64, 'Send offer', gs.length ? sendOffer : null, gs.length ? 'primary' : 'off');
+  button(W / 2 + 10, 400, 240, 64, 'Close', () => { tradeUI = null; }, '');
+  return true;
+}
 // ---- shopping cart: pick items, change your mind, then pay for everything at checkout
 let cart = { slot: -1, round: -1, items: {} }, cartMsg = '', cartMsgT = 0;
 function cartItems(s) { if (cart.slot !== s || cart.round !== S.round) cart = { slot: s, round: S.round, items: {} }; return cart.items; }
 function cartTotal(items) { let n = 0; for (const id in items) { const it = SHOP.find(x => x.id === id); if (it) n += it.price * items[id]; } return n; }
-function ownedOf(st, it) { return it.type === 'w' ? st.ammo[it.wi] : it.id === 'shield' ? st.shields : it.id === 'deflect' ? (st.deflects || 0) : st.chutes; }
+function ownedOf(st, it) { return it.type === 'w' ? st.ammo[it.wi] || 0 : st[ITEM_FIELD[it.id]] || 0; }
 function cartNote(t) { cartMsg = t; cartMsgT = performance.now(); sfx.click(); }
 function doBuy(id) {   // adds one to the cart
   const s = myShopSlot(); if (s < 0) return;
@@ -1074,6 +1268,7 @@ function doBuy(id) {   // adds one to the cart
 }
 function cartLess(id) { const items = cartItems(myShopSlot()); if (!items[id]) return; if (--items[id] <= 0) delete items[id]; sfx.click(); }
 function cartRemove(id) { const items = cartItems(myShopSlot()); delete items[id]; sfx.click(); }
+function shopKeyTrade(code) { if (code === 'KeyT' && !tradeUI && !S.trade) { openTrade(); return true; } if (code === 'Escape' && tradeUI) { tradeUI = null; return true; } return false; }
 function doDone() {   // checkout: pay for the cart and finish shopping
   const s = myShopSlot(); if (s < 0) return;
   const items = cartItems(s), list = Object.keys(items).map(id => [id, items[id]]);
@@ -1083,7 +1278,18 @@ function doDone() {   // checkout: pay for the cart and finish shopping
   sfx.beep(520);
 }
 
+function myRocket() {   // my own Pilot Rocket while it still has fuel
+  if (S.mode !== 'play' || paused) return null;
+  return S.proj.find(p => (p.k || (p.w && p.w.kind)) === 'guided' && (p.f !== undefined ? p.f : p.fuel) > 0 && isMine(p.o !== undefined ? p.o : p.owner ? p.owner.i : -1)) || null;
+}
+function steerInput() {
+  const r = myRocket(); let d = 0;
+  if (r) { const on = (...c) => c.some(k => keys.has(k)); if (on('ArrowLeft', 'KeyA') || held === 'angL') d -= 1; if (on('ArrowRight', 'KeyD') || held === 'angR') d += 1; }
+  if (NET.role === 'client') { if (r && d !== aim.steerSent) { aim.steerSent = d; send({ t: 'steer', d }); } if (!r) aim.steerSent = 0; }
+  else if (r) { S.steer = d; S.steerSlot = r.owner.i; }
+}
 function localInput(dt) {
+  steerInput();
   const t = myTurnTank();
   if (!t) { aim.turnNo = -1; return; }
   if (aim.turnNo !== S.turnNo) {
@@ -1109,6 +1315,7 @@ function localInput(dt) {
 const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'Tab', 'Escape']);
 addEventListener('keydown', e => {
   if (e.target === nameBox) return;
+  if (aboutOpen()) { if (e.code === 'Escape') { e.preventDefault(); closeAbout(); } return; }
   sfx.init();
   if (GAME_KEYS.has(e.code)) e.preventDefault();
   keys.add(e.code);
@@ -1138,6 +1345,7 @@ function onKey(code) {
       else if (code === 'Enter' || code === 'Space') startOnline();
       return;
     }
+    if (code === 'Slash' && menuScreen === 'home') { openAbout(); return; }
     if (code === 'KeyH') { hostRoom(); return; }
     if (code === 'KeyJ') { askJoin(); return; }
     if (menuScreen === 'home') { if (code === 'Enter' || code === 'Space' || code === 'KeyL') menuScreen = 'local'; return; }
@@ -1152,6 +1360,7 @@ function onKey(code) {
     else if (code === 'KeyQ') leaveMatch();
   } else if (S.mode === 'play') {
     if (code === 'Space' || code === 'Enter') doFire();
+    else if (code === 'KeyG') doHelp();
     else if (code === 'KeyQ' || code === 'PageUp') cycleWeapon(-1);
     else if (code === 'KeyE' || code === 'Tab' || code === 'PageDown') cycleWeapon(1);
     else if (code === 'Escape' || code === 'KeyP') paused = true;
@@ -1161,6 +1370,8 @@ function onKey(code) {
     else if (host && (code === 'Enter' || code === 'Space') && S.endT > 1) goShop();
   } else if (S.mode === 'shop') {
     if (myShopSlot() < 0) return;
+    if (shopKeyTrade(code)) return;
+    if (tradeUI || (S.trade && (isMine(S.trade.to) || isMine(S.trade.from)))) return;   // the trade panel is up
     if (code === 'ArrowRight' || code === 'KeyD') shopSel = (shopSel + 1) % SHOP.length;
     else if (code === 'ArrowLeft' || code === 'KeyA') shopSel = (shopSel + SHOP.length - 1) % SHOP.length;
     else if (code === 'ArrowDown' || code === 'KeyS') shopSel = (shopSel + SHOP_COLS) % SHOP.length;
@@ -1303,6 +1514,9 @@ function drawTank(t, a, icon) {
     ctx.strokeStyle = 'rgba(190,150,255,' + k + ')'; ctx.lineWidth = t.dflash > 0 ? 3 : 1.5; ctx.setLineDash([5, 7]);
     ctx.beginPath(); ctx.arc(x, y - 8, (icon ? 26 : DEFLECT_R) + wob, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   }
+  if (t.plate > 0) { ctx.strokeStyle = '#b8c0cc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 13, y - 6); ctx.lineTo(x - 9, y - 12); ctx.lineTo(x + 9, y - 12); ctx.lineTo(x + 13, y - 6); ctx.stroke(); }
+  if (t.coat) { ctx.strokeStyle = 'rgba(255,150,60,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 7, 15, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); }
+  if (t.rebound > 0) { ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 4, y - 18); for (let k = 1; k <= 4; k++) ctx.lineTo(x + (k % 2 ? 4 : -4), y - 18 - k * 3); ctx.stroke(); }
   if (t.shield > 0) { ctx.strokeStyle = 'rgba(140,230,255,' + (0.3 + 0.4 * t.shield / 50) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 8, 20, 0, TAU); ctx.stroke(); }
   if (!t.alive || icon) return;
   // name above the tank; health bar and number just under it, kept on screen even in a deep crater
@@ -1317,11 +1531,11 @@ function drawTank(t, a, icon) {
   ctx.fillStyle = hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f'; ctx.fillRect(x - w / 2, by + 2, w * Math.max(0, t.hp) / 100, 6);
   ctx.font = 'bold 12px sans-serif'; ctx.fillText(String(hp), x, by + 20);
   let bx = x + w / 2 + 6;
-  for (const [v, col, lab] of [[Math.ceil(t.shield || 0), '#8fe9ff', 'S'], [t.deflect || 0, '#c9a8ff', 'D']]) {
+  for (const [v, col, lab] of [[Math.ceil(t.shield || 0), '#8fe9ff', 'S'], [t.deflect || 0, '#c9a8ff', 'D'], [Math.ceil(t.plate || 0), '#c8d0dc', 'P'], [t.coat ? 1 : 0, '#ffa05a', 'H'], [t.rebound || 0, '#ffe14d', 'R']]) {
     if (!(v > 0)) continue;
-    const txt = lab + v; ctx.font = 'bold 11px sans-serif'; const tw = ctx.measureText(txt).width + 8;
-    ctx.fillStyle = 'rgba(0,0,0,.75)'; rr(bx, by - 1, tw, 16, 4); ctx.fill();
-    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(txt, bx + 4, by + 11); ctx.textAlign = 'center'; bx += tw + 3;
+    const txt = lab === 'H' || lab === 'R' ? lab : lab + v; ctx.font = 'bold 10px sans-serif'; const tw = ctx.measureText(txt).width + 6;
+    ctx.fillStyle = 'rgba(0,0,0,.75)'; rr(bx, by - 1, tw, 15, 4); ctx.fill();
+    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(txt, bx + 3, by + 10); ctx.textAlign = 'center'; bx += tw + 2;
   }
 }
 function drawWorld(dt) {
@@ -1375,11 +1589,20 @@ function drawWorld(dt) {
     const bob = Math.sin(performance.now() / 180) * 3;
     ctx.fillStyle = PL[cur.i].color; ctx.beginPath(); ctx.moveTo(cur.x - 7, cur.y - 48 + bob); ctx.lineTo(cur.x + 7, cur.y - 48 + bob); ctx.lineTo(cur.x, cur.y - 38 + bob); ctx.closePath(); ctx.fill();
     if (mine) { // aim guide
+      drawAimHelp(cur);
       const r = aim.ang * Math.PI / 180, L = 20 + aim.pow * 0.7;
       ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(cur.x + Math.cos(r) * 18, cur.y - 13 - Math.sin(r) * 18); ctx.lineTo(cur.x + Math.cos(r) * (18 + L), cur.y - 13 - Math.sin(r) * (18 + L)); ctx.stroke(); ctx.setLineDash([]);
     }
   }
+  for (const p of S.proj) {
+    const fuel = p.f !== undefined ? p.f : p.fuel;
+    if ((p.k || (p.w && p.w.kind)) === 'guided' && fuel > 0) {
+      const px = p.dx !== undefined ? p.dx : p.x, py = (p.dy !== undefined ? p.dy : p.y) - 14;
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(px - 15, py - 3, 30, 6); ctx.fillStyle = '#ff8de0'; ctx.fillRect(px - 14, py - 2, 28 * fuel / PILOT_FUEL, 4);
+    }
+  }
+  if (myRocket()) { ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8de0'; ctx.fillText(LAY.side ? 'Steer your rocket with Steer left / Steer right' : 'Steer your rocket: hold < or > (or the arrow keys)', W / 2, TOP + 74); }
   for (const p of S.proj) {
     const tr = trails.get(p.id);
     if (tr && tr.length > 2) { ctx.strokeStyle = 'rgba(255,240,200,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tr[0], tr[1]); for (let k = 2; k < tr.length; k += 2) ctx.lineTo(tr[k], tr[k + 1]); ctx.stroke(); }
@@ -1499,11 +1722,11 @@ function drawBar() {
     return;
   }
   const st = cur ? myStock(cur.i) : null;
-  const y = FLOOR + 7, h = 44, sty = mine ? '' : 'off';
-  button(8, y, 52, h, '<', null, sty, mine ? 'angL' : null);
+  const y = FLOOR + 7, h = 44, sty = mine ? '' : 'off', steer = !mine && myRocket();
+  button(8, y, 52, h, '<', null, steer ? '' : sty, mine || steer ? 'angL' : null);
   ctx.fillStyle = '#f3ece2'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('Angle ' + Math.round(src.ang) + '\u00b0', 118, y + 28);
-  button(176, y, 52, h, '>', null, sty, mine ? 'angR' : null);
+  button(176, y, 52, h, '>', null, steer ? '' : sty, mine || steer ? 'angR' : null);
   button(240, y, 52, h, '-', null, sty, mine ? 'powDn' : null);
   ctx.fillStyle = '#f3ece2'; ctx.textAlign = 'center'; ctx.fillText('Power ' + Math.round(src.pow), 350, y + 24);
   powerMeter(304, y + 32, 92, 7, src.pow, powCap());
@@ -1515,7 +1738,7 @@ function drawBar() {
   ctx.fillStyle = '#a99d90'; ctx.font = '12px sans-serif'; ctx.fillText(n < 0 ? 'unlimited' : n + ' left', 620, y + 37);
   infoBadge(706, y + 22); uiButtons.push({ x: 520, y, w: 200, h, act: () => { infoFor = { wi }; } });
   button(724, y, 44, h, '>', mine ? () => cycleWeapon(1) : null, sty);
-  if (mine) button(780, y, 172, h, 'FIRE', doFire, 'primary');
+  if (mine) { button(780, y, 172, h, 'FIRE', doFire, 'primary'); helpButton(W - 180, FLOOR - 40, 172, 32); }
   else { const s = cur && S.slots[cur.i]; button(780, y, 172, h, s ? 'Waiting: ' + s.name : 'Waiting', null, 'off'); }
 }
 
@@ -1585,7 +1808,8 @@ function drawHome() {
   if (NET.joinCode) button(W / 2 + 10, 392, 220, 76, 'Join room ' + NET.joinCode, joinRoom, 'primary');
   else button(W / 2 + 10, 392, 220, 76, 'Join a game', askJoin, '');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center';
-  ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins.', W / 2, 500);
+  ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins, ? for how to play.', W / 2, 500);
+  button(16, 532, 160, 30, 'How to play', openAbout, '');   // opens the About / How to play panel
   button(W - 176, 532, 160, 30, 'Tip the maker', () => { try { window.open(TIP_URL, '_blank', 'noopener'); } catch (e) { /* ignore */ } }, '');   // start screen only, never in a match
   menuFooter();
 }
@@ -1713,19 +1937,19 @@ function drawShop() {
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'left';
   ctx.fillText('Tap items to add them to your cart, or ? for details. You pay at checkout. Keys: Space adds, - removes, I details, Enter checks out.', 22, 74);
   SHOP.forEach((it, k) => {
-    const c = k % SHOP_COLS, row = (k / SHOP_COLS) | 0, x = 16 + c * 124, y = 84 + row * 84, w = 118, h = 78;
+    const c = k % SHOP_COLS, row = (k / SHOP_COLS) | 0, x = 16 + c * 124, y = 84 + row * 70, w = 118, h = 66;
     const owned = ownedOf(st, it), afford = left >= it.price, inCart = items[it.id] || 0;
     ctx.fillStyle = afford ? '#2c2531' : '#1d1920'; rr(x, y, w, h, 10); ctx.fill();
     ctx.strokeStyle = inCart ? '#ffb34d' : k === shopSel && !isTouch ? '#ffd34d' : '#463c4c'; ctx.lineWidth = inCart || (k === shopSel && !isTouch) ? 3 : 2; rr(x, y, w, h, 10); ctx.stroke();
     const col = it.type === 'w' ? WEAPONS[it.wi].color : '#8fe9ff';
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 13, y + 17, 6, 0, TAU); ctx.fill();
-    ctx.textAlign = 'left'; ctx.fillStyle = afford ? '#f3ece2' : '#7a7068'; fitText(it.name, x + 24, y + 22, w - 54, 13, 'bold');
-    infoBadge(x + w - 15, y + 16);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 13, y + 15, 6, 0, TAU); ctx.fill();
+    ctx.textAlign = 'left'; ctx.fillStyle = afford ? '#f3ece2' : '#7a7068'; fitText(it.name, x + 24, y + 20, w - 54, 13, 'bold');
+    infoBadge(x + w - 15, y + 14);
     ctx.font = '10px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'left';
-    wrapLines(it.desc, w - 14, 2).forEach((ln, j) => ctx.fillText(ln, x + 7, y + 38 + j * 12));
-    ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = afford ? '#7dffa0' : '#6b6258'; ctx.fillText('$' + it.price, x + 7, y + 70);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('have ' + owned, x + w - 7, y + 70);
-    if (inCart) { ctx.fillStyle = '#ffb34d'; ctx.beginPath(); ctx.arc(x + 12, y + 17, 10, 0, TAU); ctx.fill(); ctx.fillStyle = '#1b1720'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+' + inCart, x + 12, y + 21); }
+    wrapLines(it.desc, w - 14, 2).forEach((ln, j) => ctx.fillText(ln, x + 7, y + 34 + j * 11));
+    ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = afford ? '#7dffa0' : '#6b6258'; ctx.fillText('$' + it.price, x + 7, y + 60);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('have ' + owned, x + w - 7, y + 60);
+    if (inCart) { ctx.fillStyle = '#ffb34d'; ctx.beginPath(); ctx.arc(x + 12, y + 15, 10, 0, TAU); ctx.fill(); ctx.fillStyle = '#1b1720'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+' + inCart, x + 12, y + 19); }
     uiButtons.push({ x: x + w - 34, y, w: 34, h: 32, act: () => { shopSel = k; infoFor = it.type === 'w' ? { wi: it.wi } : { id: it.id }; } });   // the ? opens the details
     uiButtons.push({ x, y, w, h, act: () => { shopSel = k; doBuy(it.id); } });
   });
@@ -1751,10 +1975,14 @@ function drawShop() {
   ctx.fillStyle = '#d8cfc4'; ctx.fillText('$' + st.cash, cx + cw - 12, 438);
   ctx.fillStyle = left >= 0 ? '#7dffa0' : '#e8553f'; ctx.fillText('$' + left, cx + cw - 12, 458);
   button(cx + 8, 470, cw - 16, 54, ids.length ? 'Checkout (Enter)' : 'Done, buy nothing', doDone, 'primary');
-  if (cartMsg && performance.now() - cartMsgT < 1800) { ctx.textAlign = 'center'; ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#e8553f'; ctx.fillText(cartMsg, 388, 436); }
+  if (cartMsg && performance.now() - cartMsgT < 1800) { ctx.textAlign = 'center'; ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#e8553f'; ctx.fillText(cartMsg, 388, 450); }
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
-  ctx.fillText('Light Shells are always unlimited. Shields and Deflectors switch on next round;', 388, 470);
-  ctx.fillText('parachutes open by themselves. Anything you buy carries into later rounds.', 388, 488);
+  ctx.fillText('Light Shells are always unlimited. Armor switches on at the start of the next round;', 388, 470);
+  ctx.fillText('parachutes open by themselves. Anything you buy carries into later rounds.', 388, 486);
+  const partners = tradePartners(s);
+  if (partners.length) button(16, 498, 220, 38, S.trade ? 'Trade waiting...' : 'Trade with a player', S.trade ? null : openTrade, S.trade ? 'off' : '');
+  if (S.tradeNote && S.tradeNote.t) { ctx.textAlign = 'left'; ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#ffb34d'; fitText(S.tradeNote.t, partners.length ? 250 : 16, 522, partners.length ? 505 : 740, 13, 'bold'); }
+  drawTrade();
 }
 
 // ---- weapon details
@@ -1842,6 +2070,23 @@ function needName() {
   myName = n; try { localStorage.setItem(NAME_KEY, n); nameBox.blur(); } catch (e) { /* ignore */ }
   return true;
 }
+// ---- About / How to play panel (plain HTML in index.html, shown over the start screen)
+const aboutEl = (() => { const el = document.getElementById ? document.getElementById('about') : null; return el && el !== cv && el.classList ? el : null; })();
+function aboutOpen() { return !!(aboutEl && aboutEl.classList && aboutEl.classList.contains('open')); }
+function openAbout() {
+  if (!aboutEl || !aboutEl.classList) return;
+  const list = document.getElementById('about-weapons');
+  if (list && list.tagName && !list.childElementCount) for (const w of WEAPONS) { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = w.name + ': '; li.appendChild(b); li.appendChild(document.createTextNode(w.desc + '.')); list.appendChild(li); }
+  aboutEl.classList.add('open'); held = null; dragging = false; keys.clear();
+  const box = aboutEl.querySelector('.box'); if (box) box.scrollTop = 0;
+  const c = aboutEl.querySelector('.close'); try { if (c) c.focus(); } catch (e) { /* ignore */ }
+  sfx.click();
+}
+function closeAbout() { if (aboutEl && aboutEl.classList) aboutEl.classList.remove('open'); try { cv.focus(); } catch (e) { /* ignore */ } }
+if (aboutEl && aboutEl.addEventListener) {
+  aboutEl.addEventListener('click', e => { if (e.target === aboutEl || (e.target.classList && e.target.classList.contains('close'))) closeAbout(); });
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchmove', 'wheel']) aboutEl.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+}
 function frameT() { ctx.setTransform(view, 0, 0, view, LAY.ox * view, 0); }
 function drawPad() {
   if (!LAY.side || S.mode !== 'play') return;
@@ -1855,8 +2100,9 @@ function drawPad() {
     ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#f3ece2';
     ctx.fillText('Angle ' + Math.round(src.ang) + '\u00b0', lx + bw / 2, 30); ctx.fillText('Power ' + Math.round(src.pow), lx + bw / 2, 52);
     powerMeter(lx + 6, 60, bw - 12, 9, src.pow, powCap());
-    button(lx, 76, bw, bh, 'Aim left', null, sty, mine ? 'angL' : null);
-    button(lx, 76 + (bh + 10), bw, bh, 'Aim right', null, sty, mine ? 'angR' : null);
+    const steer = !mine && myRocket();
+    button(lx, 76, bw, bh, steer ? 'Steer left' : 'Aim left', null, steer ? '' : sty, mine || steer ? 'angL' : null);
+    button(lx, 76 + (bh + 10), bw, bh, steer ? 'Steer right' : 'Aim right', null, steer ? '' : sty, mine || steer ? 'angR' : null);
     button(lx, 76 + 2 * (bh + 10), bw, bh, 'Power +', null, sty, mine ? 'powUp' : null);
     button(lx, 76 + 3 * (bh + 10), bw, bh, 'Power -', null, sty, mine ? 'powDn' : null);
     ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; ctx.fillText(w.name, rx + bw / 2, 34);
@@ -1864,7 +2110,8 @@ function drawPad() {
     infoBadge(rx + bw - 12, 28); uiButtons.push({ x: rx, y: 6, w: bw, h: 64, act: () => { infoFor = { wi: src.wi | 0 }; } });
     button(rx, 76, bw, 100, 'Prev weapon', mine ? () => cycleWeapon(-1) : null, sty);
     button(rx, 186, bw, 100, 'Next weapon', mine ? () => cycleWeapon(1) : null, sty);
-    button(rx, 300, bw, 290, mine ? 'FIRE' : 'Wait', mine ? doFire : null, mine ? 'primary' : 'off');
+    if (mine && S.slots[cur.i].kind === 'human') { helpButton(rx, 296, bw, 60); button(rx, 366, bw, 224, 'FIRE', doFire, 'primary'); }
+    else button(rx, 300, bw, 290, mine ? 'FIRE' : 'Wait', mine ? doFire : null, mine ? 'primary' : 'off');
     if (!mine && who) { ctx.font = '15px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center'; ctx.fillText(who.name + "'s turn", rx + bw / 2, 490); }
   } else {
     const ph = LAY.ch - H, top = H;
@@ -1876,10 +2123,12 @@ function drawPad() {
     uiButtons.push({ x: 0, y: top + 72, w: W, h: 40, act: () => { infoFor = { wi: src.wi | 0 }; } });
     const bh = Math.max(90, Math.min(190, (ph - 190) / 3)), gap = 14, bw = (W - 3 * gap) / 2, qw = (W - 4 * gap) / 4;
     let y = top + 116;
-    button(gap, y, bw, bh, 'Aim left', null, sty, mine ? 'angL' : null); button(gap * 2 + bw, y, bw, bh, 'Aim right', null, sty, mine ? 'angR' : null); y += bh + gap;
+    const steer = !mine && myRocket();
+    button(gap, y, bw, bh, steer ? 'Steer left' : 'Aim left', null, steer ? '' : sty, mine || steer ? 'angL' : null); button(gap * 2 + bw, y, bw, bh, steer ? 'Steer right' : 'Aim right', null, steer ? '' : sty, mine || steer ? 'angR' : null); y += bh + gap;
     button(gap, y, bw, bh, 'Power -', null, sty, mine ? 'powDn' : null); button(gap * 2 + bw, y, bw, bh, 'Power +', null, sty, mine ? 'powUp' : null); y += bh + gap;
     button(gap, y, qw, bh, 'Prev', mine ? () => cycleWeapon(-1) : null, sty); button(gap * 2 + qw, y, qw, bh, 'Next', mine ? () => cycleWeapon(1) : null, sty);
     button(gap * 3 + qw * 2, y, qw * 2, bh, mine ? 'FIRE' : (who ? who.name + "'s turn" : 'Wait'), mine ? doFire : null, mine ? 'primary' : 'off');
+    if (mine) { ctx.save(); frameT(); helpButton(W - 220, FLOOR - 52, 212, 44); ctx.restore(); }
     y += bh + gap;
     if (isTouch && y + 40 < LAY.ch) { ctx.font = '24px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Turn your phone sideways for a bigger view.', W / 2, Math.min(LAY.ch - 24, y + 44)); }
   }
@@ -1901,7 +2150,7 @@ function drawExtras() {
 function draw(dt) {
   nameSpot = null;
   drawScreen(dt);
-  frameT(); drawCallout();
+  frameT(); drawCallout(); clipButton();
   drawInfo();
   placeNameBox();
 }
@@ -1981,6 +2230,53 @@ function slowMotion(dt) {
   if (S.slow > 0.97) S.slow = 1;
 }
 let last = performance.now(), acc = 0, slowSeen = false;
+// ---- Clip last shot: each device records its own screen from FIRE until the dust settles, and keeps only the latest clip.
+// Nothing is uploaded: the clip stays on the device until the player shares or saves it.
+const clip = { rec: null, chunks: [], blob: null, type: '', endT: 0, startT: 0, wasShot: false, msg: '', msgT: 0 };
+function clipType() {
+  try {
+    if (!window.MediaRecorder || !cv.captureStream) return '';
+    for (const t of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) if (MediaRecorder.isTypeSupported(t)) return t;
+  } catch (e) { /* not supported */ }
+  return '';
+}
+function clipStart() {
+  const type = clipType(); if (!type || clip.rec) return;
+  try {
+    const rec = new MediaRecorder(cv.captureStream(30), { mimeType: type, videoBitsPerSecond: 1500000 });
+    clip.chunks = []; clip.type = type; clip.startT = performance.now();
+    rec.ondataavailable = e => { if (e.data && e.data.size) clip.chunks.push(e.data); };
+    rec.onstop = () => { if (clip.chunks.length) clip.blob = new Blob(clip.chunks, { type: clip.type.split(';')[0] }); clip.chunks = []; try { rec.stream.getTracks().forEach(t => t.stop()); } catch (e) { /* ignore */ } };
+    rec.start(); clip.rec = rec; clip.blob = null;
+  } catch (e) { clip.rec = null; }
+}
+function clipStop() { const r = clip.rec; clip.rec = null; try { if (r && r.state !== 'inactive') r.stop(); } catch (e) { /* ignore */ } }
+function clipWatch() {
+  const shot = S.mode === 'play' && S.phase === 'resolve';
+  if (shot && !clip.wasShot) { clip.endT = 0; clipStart(); }
+  if (!shot && clip.wasShot && clip.rec) clip.endT = performance.now() + 1200;   // keep a moment of the aftermath
+  if (clip.rec && ((clip.endT && performance.now() > clip.endT) || performance.now() - clip.startT > 14000)) { clip.endT = 0; clipStop(); }
+  clip.wasShot = shot;
+}
+async function shareClip() {
+  const b = clip.blob; if (!b) return;
+  const ext = b.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm', name = 'crater-clash-shot.' + ext;
+  try {
+    const file = new File([b], name, { type: b.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Crater Clash', text: 'Check out this shot in Crater Clash! https://nturaga.github.io/crater-clash/' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try {   // laptops: save the file instead
+    const url = URL.createObjectURL(b), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    clip.msg = 'Saved ' + name + ' to your downloads'; clip.msgT = performance.now();
+  } catch (e) { clip.msg = "Couldn't save the clip on this browser"; clip.msgT = performance.now(); }
+}
+function clipButton() {
+  if (S.mode !== 'play' || S.phase !== 'aim' || !clip.blob || clip.rec || infoFor || paused) return;
+  button(8, FLOOR - 40, 150, 32, 'Clip last shot', () => { shareClip(); }, '');
+  if (clip.msg && performance.now() - clip.msgT < 2500) { ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#8fe9ff'; ctx.fillText(clip.msg, 166, FLOOR - 19); }
+}
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   slowMotion(dt);
@@ -1990,6 +2286,7 @@ function frame(now) {
   broadcast(dt);
   fxScan(dt);
   draw(dt);
+  clipWatch();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -1997,5 +2294,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
+  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();

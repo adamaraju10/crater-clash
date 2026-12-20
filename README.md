@@ -39,11 +39,14 @@ On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't 
 - **Power:** Up/Down or W/S
 - **Change weapon:** Q/E or Tab
 - **Fire:** Space
+- **Aim help:** G (twice per game)
+- **Steer a Pilot Rocket in flight:** Left/Right
+- **Trade (in the shop):** T
 - **Weapon details:** I, or tap the weapon's name
 - **Menu (pause, quit, leave a room, exit full screen):** Esc, or the Menu button at the top left
 - **Sound on or off:** M
 
-**Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +** and **Power -** buttons on the left, and **Prev weapon**, **Next weapon** and one big **FIRE** button on the right. You can also drag from your tank to aim. The **Menu** button at the top left lets you quit the match, leave an online room or exit full screen. Tap the weapon's name for what it does. On Android, the game goes full screen when you tap Play, Host or Join, and a **Full screen** button sits next to **Menu** if you leave it. Held upright, the game asks you to turn the phone sideways.
+**Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +** and **Power -** buttons on the left, and **Prev weapon**, **Next weapon** and one big **FIRE** button on the right. You can also drag from your tank to aim. **Aim help** sits above the controls, and while your Pilot Rocket flies, the aim buttons become **Steer left** and **Steer right**. The **Menu** button at the top left lets you quit the match, leave an online room or exit full screen. Tap the weapon's name for what it does. On Android, the game goes full screen when you tap Play, Host or Join, and a **Full screen** button sits next to **Menu** if you leave it. Held upright, the game asks you to turn the phone sideways.
 
 **Add it to your home screen** so it opens like an app, full screen and sideways. Android Chrome: open the game, tap the three-dot menu, then **Add to Home screen** (or **Install app**). iPhone Safari: tap the Share button, then **Add to Home Screen**.
 
@@ -87,16 +90,22 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Vortex | Pulls nearby tanks toward where it lands, then pops in the middle of them | $110 | 0 |
 | Storm Rod | Lightning jumps to the three nearest tanks within reach | $130 | 0 |
 | Quake | Shakes a wide area so the ground drops away and tanks fall | $180 | 0 |
+| Pilot Rocket | You steer it left and right (hold Aim left or Aim right, or the arrow keys) for about 2.5 seconds until its fuel runs out | $200 | 0 |
 | Time Bomb | Lands, or sticks to a tank it hits, and goes off before the next player aims | $120 | 0 |
 | Shield | Soaks up 50 damage, switches on at the start of the next round; the S badge by the tank shows the points left | $120 | 0 |
 | Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
 | Deflector | A force field from the next round that pushes enemy shells away so they land off to the side; uses one charge per enemy shot it turns (a Cluster Bomb counts as one), wears out after 3, and Big Nukes and Doomsday Shells partly punch through; the D badge shows the charges left | $180 | 0 |
+| Blast Plating | From the next round, every blast that reaches your tank does a third less damage, until the plating has saved 45; the P badge shows what's left | $150 | 0 |
+| Heat Coat | For the next round, fire, Acid Rain and Storm Rod lightning do no damage; the H badge shows it's on | $90 | 0 |
+| Rebound Spring | From the next round, the first enemy shell that hits your tank directly flies back toward the shooter; the R badge shows it's ready | $200 | 0 |
 
 ## Cash and the shop
 
 Damage is simple: a direct hit, or a blast within a tank's width, does the weapon's full damage, and it falls in a straight line to nothing at the edge of the blast. The health bar shows the part just lost before it drains away.
 
 After each round, every tank earns cash: $50 for taking part, $1 per point of damage dealt (up to $250), $100 per knockout and $150 for winning the round. A **direct hit** (your shell touches an enemy tank) earns $75 more, and a direct hit that knocks the tank out earns another $100. Tap the **?** on any shop item for what it does and how much damage it deals. Between rounds each player shops on their own device (or in turn on a shared screen). Tap items to add them to your cart, use + and - or Remove to change your mind, and tap **Checkout** to pay for everything at once. The cart shows what's left of your cash, so you can't go over budget. On a keyboard, arrows pick, Space adds, - takes one out and Enter checks out. Anything you don't use carries over to later rounds. Bots shop for themselves.
+
+**Trading:** while players are shopping, tap **Trade with a player** (or press T). Pick who to trade with, what you give (cash or one item) and what you want back (cash, one of their items, or nothing for a gift), then tap **Send offer**. They see the offer and tap **Accept** or **Decline**; on one shared screen the game asks you to pass the device to them. Online, the host checks that both players still have what they're trading.
 
 ## Commentary
 
@@ -107,6 +116,9 @@ The game cheers big moments with a line on screen: direct hits, knockouts, hitti
 - Tanks fall when the ground under them is blown away. A long fall hurts unless you have a parachute.
 - With Bounce on, a shot that misses can come back off a wall or the ceiling, toward you as well as your enemies.
 - Ramp up with Heavy Shells and save the nukes for when tanks are bunched together.
+- **Aim help:** tap **Aim help** (or press G) on your turn to see a dotted line along the first half of your shot, wind and gravity included. Each player gets 2 uses per game, then the button greys out until the next game. Bots never use it.
+- **Sudden death:** if nobody gets hurt for a few turns (hurt tanks can't fire far), everyone can fire at full power. A round that runs past 90 turns ends, and the tank with the most health wins it.
+- **Clip last shot:** after a shot lands, tap **Clip last shot** for a short video of it, slow motion included. On phones it opens the share sheet (for example, to send it on WhatsApp), and on laptops it saves the video to your downloads. Each device records its own screen, and nothing is uploaded.
 
 ## Built with
 

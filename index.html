@@ -6,7 +6,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Crater Clash</title>
-<meta name="description" content="An original turn-based tank artillery game for 2 to 10 players, on one screen or online.">
+<meta name="description" content="Crater Clash: a free turn-based tank artillery game for 2 to 10 players. Play on one screen or online with friends, right in your browser. No download, no sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Crater Clash">
+<meta property="og:title" content="Crater Clash: tank artillery for 2 to 10 players">
+<meta property="og:description" content="Free in your browser on a laptop, tablet or phone. Play on one screen or online with friends. No download, no sign-up.">
+<meta property="og:url" content="https://nturaga.github.io/crater-clash/">
+<meta property="og:image" content="https://nturaga.github.io/crater-clash/docs/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Four tanks on rolling hills; one has just been knocked out by a Mini Nuke">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b1230">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -17,11 +27,75 @@
   html, body { margin: 0; height: 100%; background: #0b0910; overflow: hidden; overscroll-behavior: none; }
   body { display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   canvas { display: block; touch-action: none; outline: none; }
+  #about { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(5, 4, 10, .78); }
+  #about.open { display: flex; }
+  #about .box { position: relative; box-sizing: border-box; width: min(760px, 94vw); max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+    background: #1b1720; color: #e9e1d6; border: 2px solid #6b6258; border-radius: 12px; padding: 18px 22px 22px; font: 15px/1.45 sans-serif; -webkit-user-select: text; user-select: text; }
+  #about h1 { margin: 0 44px 4px 0; font-size: 26px; color: #ffd34d; }
+  #about h2 { margin: 18px 0 6px; font-size: 17px; color: #8fe9ff; }
+  #about p, #about ul { margin: 6px 0; }
+  #about ul { padding-left: 20px; }
+  #about li { margin: 3px 0; }
+  #about b { color: #fff; }
+  #about a { color: #ffb19f; }
+  #about .lead { color: #c9bfb3; }
+  #about .close { position: sticky; top: 0; float: right; margin: -6px -10px 0 0; width: 40px; height: 40px; border-radius: 20px; border: 2px solid #6b6258; background: #3a322b; color: #fff; font: bold 22px/1 sans-serif; cursor: pointer; }
+  #about .weapons li { margin: 2px 0; }
+  #about .small { color: #8a7f74; font-size: 13px; margin-top: 18px; }
+  @media (max-height: 460px) { #about .box { font-size: 14px; padding: 12px 16px 16px; max-height: 96vh; } #about h1 { font-size: 21px; } #about h2 { font-size: 15px; margin-top: 12px; } }
 </style>
 </head>
 <body>
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="about-title">
+ <div class="box">
+  <button class="close" type="button" aria-label="Close">&times;</button>
+  <h1 id="about-title">Crater Clash</h1>
+  <p class="lead">An original turn-based tank artillery game for 2 to 10 players. Take turns lobbing shells over the hills. The last tank standing wins the round, and the most round wins takes the match.</p>
+
+  <h2>How to play</h2>
+  <ul>
+   <li><b>On one device:</b> tap <b>Play on this device</b>, tap the seats to make each one a player, a bot or empty, then tap <b>START</b>. Players take turns on the same screen.</li>
+   <li><b>Online:</b> everyone types their name. One person taps <b>Host a game</b> and sends the invite link or room code. Everyone else opens the link, or taps <b>Join a game</b> and types the code. The host picks how many bots fill the empty seats and taps <b>START</b>. The host keeps the page open until the match ends.</li>
+   <li><b>Your turn:</b> set the angle and power, pick a weapon and fire. Between rounds, spend your winnings in the shop.</li>
+   <li><b>Aim help:</b> tap <b>Aim help</b> (or press G) on your turn to see a dotted line along the first half of your shot. Each player can use it twice per game.</li>
+   <li><b>Trading:</b> in the shop, tap <b>Trade with a player</b> (or press T) to offer cash or one item for something of theirs, or as a gift. They accept or decline. On one screen, pass the device to them.</li>
+   <li><b>Clip last shot:</b> after a shot lands, tap <b>Clip last shot</b> to share a short video of it (on phones) or save it (on laptops). The clip stays on your device.</li>
+  </ul>
+
+  <h2>Controls</h2>
+  <ul>
+   <li><b>Phone or tablet:</b> hold it sideways. Use the big Aim, Power and weapon buttons and the <b>FIRE</b> button, or drag from your tank to aim.</li>
+   <li><b>Mouse:</b> drag from your tank to aim, or use the buttons along the bottom.</li>
+   <li><b>Keyboard:</b> Left/Right to aim (Shift for small moves), Up/Down for power, Q/E or Tab to change weapon, Space to fire, G for Aim help, I for weapon details, T to trade in the shop, Esc for the menu, M for sound.</li>
+   <li><b>Pilot Rocket:</b> after you fire it, hold Aim left or Aim right (or the arrow keys) to push it sideways until its fuel runs out.</li>
+  </ul>
+
+  <h2>Weapons</h2>
+  <p>Every tank has the same arsenal. In a match, tap the weapon's name (or press I) for what it does and how much damage it deals. In the shop, tap the <b>?</b> on any item.</p>
+  <ul class="weapons" id="about-weapons"></ul>
+
+  <h2>Match settings</h2>
+  <p>Open <b>Settings</b> from the setup screen or the online lobby. Choose the number of rounds, the wind, the gravity, the hills, and what the screen edges do (bounce, open or wrap). <b>Random</b> picks a new choice every round. Online, the host's settings apply to everyone.</p>
+
+  <h2>Tips</h2>
+  <ul>
+   <li>A hurt tank can't fire as hard. Its top power is 40 plus 60% of its health, and the grey part of the power meter shows what's out of reach.</li>
+   <li>Watch the wind at the top of the screen. It pushes every shell and shifts a little each turn.</li>
+   <li>A direct hit does the weapon's full damage, and the damage falls off to nothing at the edge of the blast.</li>
+   <li>A direct hit earns $75 more, and a knockout from a direct hit earns another $100.</li>
+   <li>Armor switches on at the start of the next round, and letters by your tank show what you have:
+    <b>Shield</b> (S) soaks up 50 damage. <b>Deflector</b> (D) turns away 3 enemy shots, though Big Nukes and Doomsday Shells mostly punch through. <b>Blast Plating</b> (P) cuts blast damage by a third until it has saved 45. <b>Heat Coat</b> (H) blocks fire, acid and lightning for the round. <b>Rebound Spring</b> (R) sends the first direct hit back toward the shooter. A <b>Parachute</b> stops one fall.</li>
+   <li>If nobody is hurt for a few turns, sudden death starts and everyone can fire at full power. A round that drags on very long ends with the healthiest tank winning.</li>
+  </ul>
+
+  <h2>Support the game</h2>
+  <p>Crater Clash is free, with no ads and no sign-up. If you enjoy it, you can <a href="https://ko-fi.com/nturaga" target="_blank" rel="noopener">leave a tip on Ko-fi</a>. Tips are optional and don't unlock anything.</p>
+
+  <p class="small">Crater Clash &copy; 2026 Nitesh Turaga. All rights reserved.</p>
+ </div>
+</div>
 <canvas id="game" width="960" height="600" tabindex="0" aria-label="Crater Clash game"></canvas>
-<script src="game.js?v=29"></script>
+<script src="game.js?v=31"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "1b3af2fe1b8041eaad6932d941a34896"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

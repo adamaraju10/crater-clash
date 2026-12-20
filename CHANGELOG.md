@@ -4,6 +4,14 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- **How to play** button on the start screen opens a short panel on the game: how to play on one device or online, controls, weapons, settings, armor and tips, the Ko-fi link and the copyright line. Link previews (WhatsApp, Slack and the like) now show a title, a description and a picture of the game.
+- **Aim help:** a dotted line along the first half of your shot, with wind and gravity. Each player can use it twice per game; then the button greys out until the next game. Online, the host keeps count and only you see your line. Bots never use it.
+- **Pilot Rocket ($200):** after you fire it, hold Aim left or Aim right (Steer left / Steer right on phones, or the arrow keys) to push it sideways for about 2.5 seconds, shown by a fuel bar. Bots fly it too. Online, only the shooter can steer.
+- **New armor:** Blast Plating ($150) cuts blast damage by a third until it has saved 45; Heat Coat ($90) blocks fire, acid and lightning for a round; Rebound Spring ($200) sends the first direct hit back toward the shooter. Letters next to each tank show what's left (P, H, R, beside S and D). Bots buy them too.
+- **Trading:** in the shop, offer cash or one item to another player for cash, one of their items, or nothing (a gift). They accept or decline; on one screen the game asks to pass the device. Online, the host checks both sides before anything changes hands.
+- **Clip last shot:** each device records its own screen from FIRE until the shot settles. Tap Clip last shot to share the video (phones) or save it (laptops). Nothing is uploaded.
+- **Sudden death:** if nobody is hurt for a few turns, the power limit lifts for everyone, so two badly hurt tanks far apart can still finish the round. A round past 90 turns ends with the healthiest tank winning.
+- The shop cards are a little shorter so all 27 items fit.
 - The README opens with a short gameplay GIF (docs/gameplay.gif), a big Play now link and three steps on how to play.
 - A small "Tip the maker" button in the bottom-right corner of the start screen opens Nitesh's Ko-fi page (https://ko-fi.com/nturaga) in a new tab. It never shows during a match. The README has a short "Support the game" section with the same link.
 - Damage now follows the blast in a straight line: full damage on a direct hit or within a tank's width of the centre, half damage halfway to the edge, nothing at the edge. Before, a hidden curve and a 3-point minimum made glancing blasts hurt more than they looked.
