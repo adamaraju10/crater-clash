@@ -1139,12 +1139,14 @@ function drawWorld(dt) {
     if (py >= TOP) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, TAU); ctx.fill(); }
     else if (!(p.delay > 0)) {   // above the screen: a marker on the top edge follows it, with how high it is
       const up = Math.round(TOP - py), mx = clamp(px, 14, W - 14), fall = p.vy > 0;
-      ctx.fillStyle = 'rgba(0,0,0,.6)'; rr(mx - 22, TOP + 3, 44, 34, 6); ctx.fill();
+      const my = TOP + 26;   // just below the health strip
+      ctx.fillStyle = 'rgba(0,0,0,.65)'; rr(mx - 22, my, 44, 34, 6); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; rr(mx - 22, my, 44, 34, 6); ctx.stroke();
       ctx.fillStyle = col; ctx.beginPath();
-      if (fall) { ctx.moveTo(mx - 7, TOP + 8); ctx.lineTo(mx + 7, TOP + 8); ctx.lineTo(mx, TOP + 18); }
-      else { ctx.moveTo(mx - 7, TOP + 18); ctx.lineTo(mx + 7, TOP + 18); ctx.lineTo(mx, TOP + 8); }
+      if (fall) { ctx.moveTo(mx - 7, my + 5); ctx.lineTo(mx + 7, my + 5); ctx.lineTo(mx, my + 15); }
+      else { ctx.moveTo(mx - 7, my + 15); ctx.lineTo(mx + 7, my + 15); ctx.lineTo(mx, my + 5); }
       ctx.closePath(); ctx.fill();
-      ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(String(up), mx, TOP + 32);
+      ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(String(up), mx, my + 29);
     }
   }
   for (const b of S.booms) {
