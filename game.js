@@ -5,7 +5,6 @@
 'use strict';
 
 // ------------------------------------------------------------------ constants
-const VERSION = '1.0';
 const W = 960, H = 600, TOP = 44, BAR = 58, FLOOR = H - BAR;
 const STEP = 1 / 60, VS = 8.2, WINDK = 6, TR = 11;
 // match settings: each one can be a fixed choice or 'random' (rerolled every round)
@@ -1041,7 +1040,7 @@ function drawMenu() {
   ctx.fillStyle = '#a99d90';
   ctx.fillText('Arsenal: ' + WEAPONS.map(w => w.name).join(', ') + ', plus Shields and Parachutes.', W / 2, 547);
   ctx.fillText('Earn cash each round from damage, knockouts and wins, then restock in the shop. Last tank standing wins the round.', W / 2, 565);
-  ctx.fillStyle = '#5a524a'; ctx.font = '11px sans-serif'; ctx.fillText('Crater Clash v' + VERSION + ' \u00b7 \u00a9 2026 Nitesh Turaga. All rights reserved. \u00b7 M toggles sound (' + (sfx.muted ? 'off' : 'on') + ')', W / 2, 590);
+  ctx.fillStyle = '#5a524a'; ctx.font = '11px sans-serif'; ctx.fillText('Crater Clash \u00a9 2026 Nitesh Turaga. All rights reserved. \u00b7 M toggles sound (' + (sfx.muted ? 'off' : 'on') + ')', W / 2, 590);
   uiButtons.push({ x: W / 2 - 160, y: 578, w: 320, h: 18, act: () => sfx.toggle() });
 }
 
