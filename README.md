@@ -59,3 +59,7 @@ Hold the phone sideways. The game fills the screen and puts big Aim, Power, Weap
 | Parachute | No damage from one fall |
 
 Everyone earns cash each round from damage dealt, knockouts and round wins, then restocks in the shop. Stock carries over between rounds. Wind shifts a little every turn, unless it's set to off.
+
+## License
+
+Copyright (c) 2026 Nitesh Turaga. All rights reserved.
