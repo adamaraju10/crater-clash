@@ -2,11 +2,15 @@
 
 An original turn-based tank artillery game for 2 to 8 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can fill any seat.
 
+**Play:** https://nturaga.github.io/crater-clash/
+
+**Code:** https://github.com/nturaga/crater-clash
+
 Plain HTML, JavaScript and canvas: no build step and no downloaded art or sound. Online play loads the small PeerJS library only when you host or join a room.
 
 ## Playing together online
 
-1. One person opens the game and presses **Host online room**.
+1. One person opens https://nturaga.github.io/crater-clash/ and presses **Host online room**.
 2. Everyone else opens the join link (or presses **Join with a code** and types the room code).
 3. Each person who joins gets a seat. The host presses **Start**.
 
