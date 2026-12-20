@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Crater Clash screen check</title>
+<style>body{margin:0;background:#000}iframe{width:100vw;height:100vh;border:0}</style></head>
+<body><iframe id="g"></iframe>
+<script>
+// Temporary page: shows the game in a given state.
+const view = new URLSearchParams(location.search).get('view') || 'shop';
+const f = document.getElementById('g');
+f.onload = () => setTimeout(() => {
+  const CC = f.contentWindow.CC, S = CC.S;
+  if (view === 'setup') { CC.screen('local'); return; }
+  S.slots.forEach((s, i) => { s.kind = i < 2 ? 'human' : 'bot'; s.owner = 'local'; });
+  CC.start();
+  if (view === 'shop') { S.mode = 'roundEnd'; S.stock.forEach(st => st.cash = 900); CC.goShop(); }
+}, 500);
+f.src = 'index.html?t=' + Date.now();
+</script></body></html>
