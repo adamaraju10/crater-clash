@@ -1,6 +1,6 @@
 // Crater Clash: an original turn-based tank artillery game.
 // Copyright (c) 2026 Nitesh Turaga. All rights reserved.
-// Plain JavaScript + canvas. No build step, no assets. Online rooms use PeerJS (loaded only when you go online).
+// Plain JavaScript + canvas. No build step, no assets. Online rooms go through a small Cloudflare Worker (see worker/).
 (() => {
 'use strict';
 
@@ -13,8 +13,8 @@ const SET_LABEL = { wind: 'Wind', gravity: 'Gravity', hills: 'Hills', edges: 'Sc
 const WIND_MAX = { off: 0, calm: 4, normal: 12, wild: 24 }, WIND_STEP = { off: 0, calm: 1, normal: 4, wild: 8 };
 const GRAV = { moon: 170, normal: 380, heavy: 600 };
 const STORE_KEY = 'craterclash.settings.v2';
-const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-const ROOM_PREFIX = 'craterclash-v1-';
+// Address of the Cloudflare Worker that runs online rooms (see worker/). Empty means online play is off.
+const ROOMS_URL = 'https://crater-clash.nitesh-turaga.workers.dev';
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
@@ -136,16 +136,45 @@ function settingsText(o) {
 loadSettings();
 
 // ------------------------------------------------------------------ networking
-const NET = { role: 'local', peer: null, conns: [], hostConn: null, code: '', mySlot: -1, status: '', snapT: 0, joinCode: '', lastSnapAt: 0 };
+const NET = { role: 'local', link: null, conns: [], hostConn: null, code: '', mySlot: -1, status: '', snapT: 0, joinCode: '', lastSnapAt: 0 };
 try { const q = new URLSearchParams(location.search).get('room'); if (q) NET.joinCode = q.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); } catch (e) { /* ignore */ }
 
-function loadPeer(cb) {
-  if (window.Peer) return cb();
-  NET.status = 'Loading online play...';
-  const s = document.createElement('script'); s.src = PEERJS_URL; s.async = true;
-  s.onload = () => window.Peer ? cb() : (NET.status = 'Could not load online play.');
-  s.onerror = () => { NET.status = 'Could not load online play. Check the connection and try again.'; };
-  document.head.appendChild(s);
+function onlineReady() {
+  if (/^https:\/\//.test(ROOMS_URL)) return true;
+  NET.status = "Online play isn't switched on yet. Local play still works.";
+  return false;
+}
+// One WebSocket to the room. The room answers "!ok", or "!taken" / "!none" / "!full" / "!closed".
+function connectRoom(code, asHost, h) {
+  let ws = null, done = false, pinger = 0;
+  const stop = () => { done = true; clearInterval(pinger); };
+  const link = {
+    send(str) { if (ws && ws.readyState === 1) ws.send(str); },
+    close() { stop(); try { if (ws) ws.close(1000); } catch (e) { /* ignore */ } },
+  };
+  try { ws = new WebSocket(ROOMS_URL.replace(/^http/, 'ws').replace(/\/+$/, '') + '/room/' + code + (asHost ? '?host=1' : '')); }
+  catch (e) { setTimeout(() => h.lost(), 0); return link; }
+  ws.onopen = () => { pinger = setInterval(() => link.send('ping'), 25000); };   // keeps quiet rooms from timing out
+  ws.onmessage = e => {
+    if (done) return;
+    const m = String(e.data);
+    if (m === 'pong') return;
+    if (m === '!ok') { h.ok(); return; }
+    if (m[0] === '!') { stop(); h.refused(m.slice(1)); return; }
+    h.msg(m);
+  };
+  ws.onclose = () => { if (!done) { stop(); h.lost(); } };
+  return link;
+}
+// A player as the host sees them: same shape the game used before (on, send, close, open).
+function playerConn(id) {
+  const c = { peer: id, open: true, h: {},
+    on(ev, f) { c.h[ev] = f; },
+    sendRaw(str) { if (c.open && NET.link) NET.link.send(id + ':' + str); },
+    send(obj) { c.sendRaw(JSON.stringify(obj)); },
+    close() { if (!c.open) return; c.open = false; if (c.h.close) c.h.close(); },
+  };
+  return c;
 }
 function genCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[(Math.random() * a.length) | 0]; return s; }
 function joinLink() { return location.origin + location.pathname + '?room=' + NET.code; }
@@ -153,8 +182,8 @@ function joinLink() { return location.origin + location.pathname + '?room=' + NE
 let menuScreen = 'home', botCount = 2;   // home | local (local is the one-device setup)
 function defaultSlots() { return PL.map((p, i) => ({ kind: i < 2 ? 'human' : i < 4 ? 'bot' : 'off', owner: 'local', name: p.name })); }
 function hostRoom() {
-  if (NET.role !== 'local') return;
-  loadPeer(() => openHostPeer(0));
+  if (NET.role !== 'local' || NET.link || !onlineReady()) return;
+  openHostRoom(0);
 }
 function enterHostLobby() {
   // online: the host plays seat 1; every other seat waits for someone to join (or for bots at Start)
@@ -182,17 +211,32 @@ function copyLink() {
   try { navigator.clipboard.writeText(joinLink()).then(() => { NET.status = 'Link copied. Paste it to your friends.'; }, () => { NET.status = joinLink(); }); }
   catch (e) { NET.status = joinLink(); }
 }
-function openHostPeer(tries) {
+function openHostRoom(tries) {
   const code = genCode();
   NET.status = 'Opening a room...';
-  const peer = new window.Peer(ROOM_PREFIX + code);
-  peer.on('open', () => { NET.role = 'host'; NET.peer = peer; NET.code = code; NET.status = ''; enterHostLobby(); sfx.beep(700); });
-  peer.on('connection', conn => hostConn(conn));
-  peer.on('error', e => {
-    if (e && e.type === 'unavailable-id' && tries < 4) { try { peer.destroy(); } catch (x) { /* ignore */ } openHostPeer(tries + 1); return; }
-    NET.status = 'Online problem: ' + ((e && e.type) || 'unknown') + '. Local play still works.';
+  const pending = {};   // players who arrived, by id
+  const link = connectRoom(code, true, {
+    ok() { NET.role = 'host'; NET.code = code; NET.status = ''; enterHostLobby(); sfx.beep(700); },
+    refused(why) {
+      NET.link = null;
+      if (why === 'taken' && tries < 4) { openHostRoom(tries + 1); return; }
+      NET.status = 'Could not open a room. Local play still works.';
+    },
+    msg(m) {
+      if (m[0] === '+') { const c = playerConn(m.slice(1)); pending[c.peer] = c; hostConn(c); return; }
+      if (m[0] === '-') { const c = pending[m.slice(1)]; delete pending[m.slice(1)]; if (c) c.close(); return; }
+      const k = m.indexOf(':'); const c = k > 0 && pending[m.slice(0, k)];
+      if (!c || !c.open || !c.h.data) return;
+      let d = null; try { d = JSON.parse(m.slice(k + 1)); } catch (e) { return; }
+      c.h.data(d);
+    },
+    lost() {
+      NET.link = null;
+      if (NET.role === 'host') leaveOnline('Lost the connection to online play.');
+      else NET.status = 'Could not reach online play. Check the connection. Local play still works.';
+    },
   });
-  peer.on('disconnected', () => { try { peer.reconnect(); } catch (x) { /* ignore */ } });
+  NET.link = link;
 }
 function freeSlotFor() {
   // in setup an empty seat comes first; mid-game a bot seat comes first, so the newcomer takes over a tank now
@@ -242,21 +286,17 @@ function hostMsg(slot, d) {
   else if (d.t === 'done') shopDone(slot);
 }
 function joinRoom() {
-  if (NET.role !== 'local' || !NET.joinCode) return;
-  loadPeer(() => {
-    NET.status = 'Joining room ' + NET.joinCode + '...';
-    const peer = new window.Peer();
-    NET.peer = peer;
-    peer.on('open', () => {
-      const conn = peer.connect(ROOM_PREFIX + NET.joinCode, { reliable: true, serialization: 'json' });
-      NET.hostConn = conn;
-      conn.on('open', () => { conn.send({ t: 'hello' }); });
-      conn.on('data', d => clientMsg(d));
-      conn.on('close', () => leaveOnline('The host closed the room.'));
-      conn.on('error', () => leaveOnline('Lost the connection to the host.'));
-    });
-    peer.on('error', e => { leaveOnline(e && e.type === 'peer-unavailable' ? 'No room with code ' + NET.joinCode + '. Check the code.' : 'Online problem: ' + ((e && e.type) || 'unknown') + '.'); });
+  if (NET.role !== 'local' || !NET.joinCode || NET.link || !onlineReady()) return;
+  const code = NET.joinCode;
+  NET.status = 'Joining room ' + code + '...';
+  const why = { none: 'No room with code ' + code + '. Check the code.', full: 'That room is full.', closed: 'The host closed the room.' };
+  const link = connectRoom(code, false, {
+    ok() { NET.hostConn = { open: true, send: obj => link.send(JSON.stringify(obj)) }; link.send(JSON.stringify({ t: 'hello' })); },
+    refused(r) { NET.link = null; leaveOnline(why[r] || 'Could not join that room.'); },
+    msg(m) { let d = null; try { d = JSON.parse(m); } catch (e) { return; } clientMsg(d); },
+    lost() { NET.link = null; leaveOnline(NET.role === 'client' ? 'Lost the connection to the host.' : 'Could not reach online play. Check the connection.'); },
   });
+  NET.link = link;
 }
 function askJoin() {
   if (NET.joinCode) { joinRoom(); return; }
@@ -264,11 +304,10 @@ function askJoin() {
   if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (NET.joinCode) joinRoom(); }
 }
 function leaveOnline(msg) {
-  try { if (NET.hostConn) NET.hostConn.close(); } catch (e) { /* ignore */ }
-  for (const c of NET.conns.slice()) { try { c.close(); } catch (e) { /* ignore */ } }
-  try { if (NET.peer) NET.peer.destroy(); } catch (e) { /* ignore */ }
+  // closing our link is enough: the room tells everyone else
+  try { if (NET.link) NET.link.close(); } catch (e) { /* ignore */ }
   const wasHost = NET.role === 'host';
-  NET.role = 'local'; NET.peer = null; NET.hostConn = null; NET.conns = []; NET.mySlot = -1; NET.code = '';
+  NET.role = 'local'; NET.link = null; NET.hostConn = null; NET.conns = []; NET.mySlot = -1; NET.code = '';
   NET.status = msg || '';
   S.mode = 'menu'; paused = false; showSettings = false; menuScreen = 'home';
   S.slots = wasHost && NET.savedSlots ? NET.savedSlots : defaultSlots();
@@ -303,18 +342,31 @@ function applySnap(s) {
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
+// Send each player only the parts of the game that changed since their last update,
+// and nothing at all while the game sits still (apart from a small keep-alive).
 function broadcast(dt) {
   if (NET.role !== 'host' || !NET.conns.length) return;
   NET.snapT += dt;
   if (NET.snapT < 0.05) return;
   NET.snapT = 0;
-  let base = null, withT = null;
-  for (const c of NET.conns) {
-    if (!c.open) continue;
-    const needSurf = c.terrV !== S.terrV;
-    let s;
-    if (needSurf) { withT = withT || packState(true); s = withT; c.terrV = S.terrV; } else { base = base || packState(false); s = base; }
-    try { c.send({ t: 'snap', s }); } catch (e) { /* ignore */ }
+  const st = packState(false), parts = {};
+  for (const k in st) if (st[k] !== undefined) parts[k] = JSON.stringify(st[k]);
+  let surf = null;
+  const now = performance.now(), open = NET.conns.filter(c => c.open), groups = new Map();
+  for (const c of open) {
+    c.last = c.last || {};
+    const o = [];
+    for (const k in parts) if (c.last[k] !== parts[k]) { o.push('"' + k + '":' + parts[k]); c.last[k] = parts[k]; }
+    if (c.terrV !== S.terrV) { surf = surf || JSON.stringify(Array.from(S.surf, v => Math.round(v))); o.push('"surf":' + surf); c.terrV = S.terrV; }
+    if (!o.length && now - (c.sentAt || 0) < 2000) continue;
+    c.sentAt = now;
+    const msg = '{"t":"snap","s":{' + o.join(',') + '}}';
+    if (!groups.has(msg)) groups.set(msg, []);
+    groups.get(msg).push(c);
+  }
+  for (const [msg, cs] of groups) {
+    if (cs.length === open.length && cs.length > 1 && NET.link) NET.link.send('*:' + msg);   // one message for everyone
+    else for (const c of cs) c.sendRaw(msg);
   }
 }
 
@@ -1337,5 +1389,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, startOnline, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
+  hostRoom, joinRoom, leaveOnline, startOnline, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();

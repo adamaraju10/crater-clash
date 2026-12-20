@@ -21,7 +21,7 @@ The start screen has two choices.
 3. Everyone else opens the link, or taps **Join a game** and types the code. The host plays seat 1 and each person who joins takes the next seat. The lobby lists everyone with their tank color.
 4. The host picks how many **Bots** fill the empty seats, checks **Settings**, and taps **START**.
 
-The host's browser runs the game, so the host keeps the page open until the match ends. Anyone who joins after the start takes over a bot (or joins at the next round). If someone leaves, a bot takes over their tank. Online play connects browsers directly through the free PeerJS service, so some strict school or office networks may block it.
+The host's browser runs the game, so the host keeps the page open until the match ends. Anyone who joins after the start takes over a bot (or joins at the next round). If someone leaves, a bot takes over their tank. Online play goes through a small free Cloudflare Worker (in the `worker` folder), so it works across cities and on mobile data.
 
 On every turn you aim, set the power, pick a weapon and fire. Each tank's health bar and number sit just under it, and the strip under the top bar lists everyone's health. The last tank standing wins the round, and the player with the most round wins takes the match.
 
@@ -84,7 +84,7 @@ After each round, every tank earns cash: $50 for taking part, $1 per point of da
 
 ## Built with
 
-Plain modern JavaScript, HTML5 canvas and Web Audio: no frameworks, no build step and no downloaded art or sound. Online rooms use WebRTC through the PeerJS library, which loads only when you host or join.
+Plain modern JavaScript, HTML5 canvas and Web Audio: no frameworks, no build step and no downloaded art or sound. Online rooms use WebSockets through a small Cloudflare Worker with one Durable Object per room (see `worker/`).
 
 ## Privacy
 
