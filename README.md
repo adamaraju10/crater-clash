@@ -83,11 +83,13 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Storm Rod | Lightning jumps to the three nearest tanks within reach | $130 | 0 |
 | Quake | Shakes a wide area so the ground drops away and tanks fall | $180 | 0 |
 | Time Bomb | Lands, or sticks to a tank it hits, and goes off before the next player aims | $120 | 0 |
-| Shield | Soaks up 50 damage, switches on at the start of the next round | $120 | 0 |
+| Shield | Soaks up 50 damage, switches on at the start of the next round; the S badge by the tank shows the points left | $120 | 0 |
 | Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
-| Deflector | A force field from the next round that pushes enemy shells away so they land off to the side; wears out after 3, and Big Nukes and Doomsday Shells partly punch through | $180 | 0 |
+| Deflector | A force field from the next round that pushes enemy shells away so they land off to the side; uses one charge per enemy shot it turns (a Cluster Bomb counts as one), wears out after 3, and Big Nukes and Doomsday Shells partly punch through; the D badge shows the charges left | $180 | 0 |
 
 ## Cash and the shop
+
+Damage is simple: a direct hit, or a blast within a tank's width, does the weapon's full damage, and it falls in a straight line to nothing at the edge of the blast. The health bar shows the part just lost before it drains away.
 
 After each round, every tank earns cash: $50 for taking part, $1 per point of damage dealt (up to $250), $100 per knockout and $150 for winning the round. A **direct hit** (your shell touches an enemy tank) earns $75 more, and a direct hit that knocks the tank out earns another $100. Tap the **?** on any shop item for what it does and how much damage it deals. Between rounds each player shops on their own device (or in turn on a shared screen). Tap items to add them to your cart, use + and - or Remove to change your mind, and tap **Checkout** to pay for everything at once. The cart shows what's left of your cash, so you can't go over budget. On a keyboard, arrows pick, Space adds, - takes one out and Enter checks out. Anything you don't use carries over to later rounds. Bots shop for themselves.
 

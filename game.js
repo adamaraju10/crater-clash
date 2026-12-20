@@ -157,7 +157,7 @@ INFO.deflect = ['A force field that switches on at the start of the next round a
 const DEFLECT_R = 80;
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
 // a hurt tank can't fire as hard: full health keeps 100 power, almost dead tops out at 40
-const maxPow = t => t ? clamp(Math.round(40 + 60 * Math.max(0, t.hp) / 100), 40, 100) : 100;
+const maxPow = t => t ? clamp(Math.round(40 + 60 * Math.max(0, Math.ceil(t.hp)) / 100), 40, 100) : 100;   // from the health number shown, so every screen agrees
 const SHOP = WEAPONS.slice(1).map((w, k) => ({ type: 'w', wi: k + 1, id: w.id, name: w.name, price: w.price, desc: w.desc }))
   .concat(ITEMS.map(it => ({ type: 'i', id: it.id, name: it.name, price: it.price, desc: it.desc })));
 const hasAmmo = n => n < 0 || n > 0;
@@ -593,8 +593,9 @@ function nextTurn() {
   S.wind = clamp(Math.round(S.wind + rand(-ws, ws)), -wm, wm);
 }
 function dropStrikes() {
+  S.shotId = (S.shotId || 0) + 1;
   for (const m of S.marks) for (let k = 0; k < 3; k++) {
-    S.proj.push({ id: S.nextId++, x: clamp(m.x + (k - 1) * 26 + rand(-4, 4), 0, W - 1), y: TOP - 30, vx: 0, vy: 120, w: STRIKE_CHILD, owner: m.owner, age: 1, bounces: 0, rolling: false, child: true, delay: k * 0.35 });
+    S.proj.push({ id: S.nextId++, x: clamp(m.x + (k - 1) * 26 + rand(-4, 4), 0, W - 1), y: TOP - 30, vx: 0, vy: 120, w: STRIKE_CHILD, owner: m.owner, age: 1, bounces: 0, rolling: false, child: true, delay: k * 0.35, shot: S.shotId });
   }
   if (S.marks.length) addText(W / 2, TOP + 40, 'Sky strike incoming!', '#ff8a8a');
   for (const b of S.timers) detonate({ w: TIMER_BLAST, owner: b.owner }, b.x, b.y);
@@ -673,7 +674,7 @@ function addText(x, y, t, c, life, big) { S.texts.push({ x: clamp(x, 80, W - 80)
 function addBoom(x, y, r, color, nuke, kill) { S.booms.push({ id: S.nextId++, x, y, r, t: 0, dur: nuke ? 1.3 : kill ? 0.7 : 0.5, nuke: !!nuke, color, kill: !!kill }); if (nuke) S.flash = 1; }
 function hurt(t, amt, by) {
   if (!t.alive || amt <= 0) return;
-  if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; if (amt <= 0) { addText(t.x, t.y - 42, 'shield', '#8fe9ff'); return; } }
+  if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; if (a >= 1) addText(t.x - 18, t.y - 52, 'shield -' + Math.round(a), '#8fe9ff'); if (amt <= 0) return; }
   amt = Math.min(amt, t.hp); t.hp -= amt;
   if (amt >= 1) addText(t.x, t.y - 40, '-' + Math.round(amt), '#ffb0a0');
   if (by === t && amt >= 3 && !S.selfHitShot) { S.selfHitShot = true; commentary('selfHit', t, t); }
@@ -695,7 +696,7 @@ function damageArea(x, y, r, dmg, by) {
   for (const t of S.tanks) {
     if (!t.alive) continue;
     const d = Math.hypot(t.x - x, t.y - 7 - y);
-    if (d < r + TR) { const f = clamp(1 - Math.max(0, d - TR) / r, 0, 1); hurt(t, Math.max(3, dmg * Math.pow(f, 0.7)), by); }
+    if (d < r + TR) { const f = clamp(1 - Math.max(0, d - TR) / r, 0, 1); if (dmg * f >= 1) hurt(t, dmg * f, by); }   // full damage within a tank's width of the centre, falling in a straight line to 0 at the edge
   }
 }
 function detonate(p, x, y) {
@@ -806,9 +807,9 @@ function fire(t) {
   t.pow = Math.min(t.pow, maxPow(t));
   if (S.lastShooter && !S.shotHadHit) S.lastShooter.streak = 0;
   S.lastShooter = t; S.shotHadHit = false;
-  S.slowBudget = 1.5; S.hitKeys = []; S.shotKills = 0; S.selfHitShot = false;
+  S.slowBudget = 1.5; S.hitKeys = []; S.shotKills = 0; S.selfHitShot = false; S.shotId = (S.shotId || 0) + 1;
   const w = WEAPONS[t.wi], a = t.ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), v = t.pow * VS;
-  S.proj.push({ id: S.nextId++, x: t.x + c * 18, y: t.y - 13 - s * 18, vx: c * v, vy: -s * v, w, owner: t, age: 0, bounces: 0, rolling: false });
+  S.proj.push({ id: S.nextId++, x: t.x + c * 18, y: t.y - 13 - s * 18, vx: c * v, vy: -s * v, w, owner: t, age: 0, bounces: 0, rolling: false, shot: S.shotId });
   S.phase = 'resolve'; S.waitT = 0; S.bot = null;
 }
 function edgeWrapBounce(p) {
@@ -851,13 +852,17 @@ function stepProj(p, dt) {
     for (const t of S.tanks) if (t.alive && t !== p.owner) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < bd) { bd = d; best = t; } }
     if (best) { const want = clamp((best.x - p.x) * 2.5, -320, 320); p.vx += (want - p.vx) * Math.min(1, 3 * dt); }
   }
-  for (const t of S.tanks) {   // Deflector field
+  for (const t of S.tanks) {   // Deflector field: one charge per enemy shot that heads into it
     if (!t.alive || t === p.owner) continue;
     const dx = p.x - t.x, dy = p.y - (t.y - 8), d = Math.hypot(dx, dy);
     if (d > DEFLECT_R || d < 1) continue;
-    p.defl = p.defl || [];
-    const caught = p.defl.includes(t.i);
-    if (!caught) { if (!(t.deflect > 0)) continue; t.deflect--; p.defl.push(t.i); t.dflash = 0.5; addText(t.x, t.y - 46, t.deflect ? 'deflected' : 'deflector worn out', '#c9a8ff'); commentary('deflected', p.owner, t); }
+    t.deflShots = t.deflShots || [];
+    const caught = t.deflShots.includes(p.shot);
+    if (!caught) {
+      if (!(t.deflect > 0) || p.vx * dx + p.vy * dy >= 0) continue;   // no charge left, or moving away from the tank
+      t.deflect--; t.deflShots.push(p.shot); if (t.deflShots.length > 20) t.deflShots.shift();
+      t.dflash = 0.5; addText(t.x, t.y - 46, t.deflect ? 'deflected, ' + t.deflect + ' left' : 'deflector used up', '#c9a8ff'); commentary('deflected', p.owner, t);
+    }
     const f = 2600 * (1 - d / DEFLECT_R) * (p.w.id === 'big' || p.w.id === 'doom' ? 0.35 : 1);
     p.vx += dx / d * f * dt; p.vy += dy / d * f * dt;
   }
@@ -867,7 +872,7 @@ function stepProj(p, dt) {
   else if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) commentary('offScreen', p.owner, null); if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
   if (p.w.kind === 'cluster' && p.vy > 0) {
     p.dead = true;
-    for (let k = 0; k < 6; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + (k - 2.5) * 34, vy: p.vy + rand(-20, 30), w: CLUSTER_CHILD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true });
+    for (let k = 0; k < 6; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + (k - 2.5) * 34, vy: p.vy + rand(-20, 30), w: CLUSTER_CHILD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true, shot: p.shot });
     return;
   }
   for (const t of S.tanks) if (t.alive && (t !== p.owner || p.age > 0.3) && Math.hypot(t.x - p.x, t.y - 7 - p.y) < TR) { hitTank(p, t); return; }
@@ -964,7 +969,7 @@ function planBot(t) {
     else if (w.kind === 'vortex') { r = 120; dmg = 30; } else if (w.kind === 'storm') { r = 200; dmg = 30; } else if (w.kind === 'quake') { r = 150; dmg = 22; } else if (w.kind === 'timer') { r = 60; dmg = 60; }
     if (Math.hypot(t.x - land.x, t.y - 7 - land.y) < r + TR + 14) return;  // never blow yourself up
     let v = 0;
-    for (const o of enemies) { const d = Math.hypot(o.x - land.x, o.y - 7 - land.y); if (d < r + TR) { const f = clamp(1 - Math.max(0, d - TR) / r, 0, 1), hit = dmg * Math.pow(f, 0.7); v += Math.min(o.hp, hit) + (hit >= o.hp ? 40 : 0); } }
+    for (const o of enemies) { const d = Math.hypot(o.x - land.x, o.y - 7 - land.y); if (d < r + TR) { const f = clamp(1 - Math.max(0, d - TR) / r, 0, 1), hit = dmg * f; v += Math.min(o.hp, hit) + (hit >= o.hp ? 40 : 0); } }
     const sc = v - w.price / 6 + rand(0, 8);
     if (sc > wScore) { wScore = sc; wBest = wi; }
   });
@@ -1216,6 +1221,7 @@ cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', 
 
 // ------------------------------------------------------------------ local visual effects
 let parts = [], shake = 0;
+const hpShown = new Map();   // health as drawn: follows the real number down so the drop is visible
 const seenBoom = new Set(), seenProj = new Set(), trails = new Map();
 function burst(x, y, n, colors, spd, life, size) {
   for (let i = 0; i < n && parts.length < 700; i++) {
@@ -1238,13 +1244,15 @@ function fxScan(dt) {
     if (!seenProj.has(p.id)) { seenProj.add(p.id); if (!p.child && p.vy < 0 && (p.k || p.w)) sfx.fire(); }
     let tr = trails.get(p.id); if (!tr) { tr = []; trails.set(p.id, tr); }
     const age = NET.role === 'client' ? Math.min(0.12, (performance.now() - NET.lastSnapAt) / 1000) * (S.slow || 1) : 0;
-    p.dx = p.x + p.vx * age; p.dy = p.y + p.vy * age;
+    const flying = !(p.vy === 0 && (p.k === 'roll' || p.k === 'drill'));   // a rolling or tunnelling shell feels no wind or gravity
+    p.dx = p.x + p.vx * age + (flying ? 0.5 * S.wind * WINDK * age * age : 0); p.dy = p.y + p.vy * age + (flying ? 0.5 * S.g * age * age : 0);
     if (tr.length >= 2 && Math.abs(tr[tr.length - 2] - p.dx) > W / 2) tr.length = 0;
     tr.push(p.dx, p.dy); if (tr.length > 80) tr.splice(0, 2);
   }
   for (const id of trails.keys()) if (!ids.has(id)) trails.delete(id);
   if (seenBoom.size > 400) seenBoom.clear();
   if (seenProj.size > 400) seenProj.clear();
+  for (const t of S.tanks) { const v = hpShown.has(t.i) ? hpShown.get(t.i) : t.hp; hpShown.set(t.i, v > t.hp ? Math.max(t.hp, v - 45 * dt) : t.hp); }
   for (const p of parts) { p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.y > S.surf[clamp(p.x | 0, 0, W - 1)]) { p.vy *= -0.3; p.vx *= 0.6; p.y = S.surf[clamp(p.x | 0, 0, W - 1)]; } }
   parts = parts.filter(p => p.life > 0);
   shake = Math.max(0, shake - 30 * dt);
@@ -1302,9 +1310,18 @@ function drawTank(t, a, icon) {
   const s = S.slots[t.i], label = (s ? s.name : '') + (s && s.kind === 'bot' ? ' (bot)' : '');
   ctx.fillStyle = '#000'; ctx.fillText(label, x + 1, y - 21); ctx.fillStyle = PL[t.i].color; ctx.fillText(label, x, y - 22);
   const by = Math.min(y + 4, FLOOR - 26);
+  const shown = hpShown.has(t.i) ? hpShown.get(t.i) : t.hp;
   ctx.fillStyle = 'rgba(0,0,0,.75)'; rr(x - w / 2 - 3, by - 1, w + 6, 24, 4); ctx.fill();
-  ctx.fillStyle = hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f'; ctx.fillRect(x - w / 2, by + 2, w * hp / 100, 6);
+  if (shown > t.hp) { ctx.fillStyle = '#ffd2c8'; ctx.fillRect(x - w / 2, by + 2, w * Math.min(100, shown) / 100, 6); }   // the part just lost, draining away
+  ctx.fillStyle = hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f'; ctx.fillRect(x - w / 2, by + 2, w * Math.max(0, t.hp) / 100, 6);
   ctx.font = 'bold 12px sans-serif'; ctx.fillText(String(hp), x, by + 20);
+  let bx = x + w / 2 + 6;
+  for (const [v, col, lab] of [[Math.ceil(t.shield || 0), '#8fe9ff', 'S'], [t.deflect || 0, '#c9a8ff', 'D']]) {
+    if (!(v > 0)) continue;
+    const txt = lab + v; ctx.font = 'bold 11px sans-serif'; const tw = ctx.measureText(txt).width + 8;
+    ctx.fillStyle = 'rgba(0,0,0,.75)'; rr(bx, by - 1, tw, 16, 4); ctx.fill();
+    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(txt, bx + 4, by + 11); ctx.textAlign = 'center'; bx += tw + 3;
+  }
 }
 function drawWorld(dt) {
   if (!sky) sky = buildSky();
@@ -1978,5 +1995,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
+  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();

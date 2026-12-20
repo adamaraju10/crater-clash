@@ -4,6 +4,13 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- Damage now follows the blast in a straight line: full damage on a direct hit or within a tank's width of the centre, half damage halfway to the edge, nothing at the edge. Before, a hidden curve and a 3-point minimum made glancing blasts hurt more than they looked.
+- The health bar shows each hit: the part just lost turns pale and drains away, matching the number that pops up over the tank.
+- A Shield now shows how much it soaked up ("shield -48"), and each tank shows its Shield points left (S) and Deflector charges left (D) next to its health.
+- The Deflector uses exactly one charge per enemy shot it turns aside. A Cluster Bomb and its bomblets count as one shot, a shell moving away from the tank uses nothing, and the popup says how many charges are left.
+- Aiming check: shells leave the barrel tip at exactly the angle and power shown, wind and gravity are applied the same way every step, and a shot lands where the game's own path calculation says. The power cap is worked out from the health number on screen, so every device agrees on it.
+- Online, joiners now draw the shell with gravity and wind between updates, so its path no longer wobbles slightly on their screens.
+
 - The shop is now a real cart: tap items to add them, change amounts with + and -, or remove them. The cart shows the total, your cash and what's left, and nothing is paid until Checkout. You can't check out over budget. Online, each player has their own cart and the host charges it at checkout.
 - The screen stays awake while the game is open, on browsers that allow it.
 - Commentary: a big line pops up for a couple of seconds on direct hits, knockouts, hitting yourself, multi-kills, nuke kills, near misses, shells off the screen, falls, three hits in a row, Deflector saves and the round winner (with a special line for winning on a scratch of health). Lines use the real player names, and every device in an online game sees the same line. The lines live in one block at the top of game.js, so more are easy to add.
