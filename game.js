@@ -11,20 +11,31 @@ const OPTS = { wind: ['off', 'calm', 'normal', 'wild'], gravity: ['moon', 'norma
 const SET_LABEL = { wind: 'Wind', gravity: 'Gravity', hills: 'Hills', edges: 'Screen edges' };
 const WIND_MAX = { off: 0, calm: 4, normal: 12, wild: 24 }, WIND_STEP = { off: 0, calm: 1, normal: 4, wild: 8 };
 const GRAV = { moon: 170, normal: 380, heavy: 600 };
-const STORE_KEY = 'craterclash.settings.v1';
+const STORE_KEY = 'craterclash.settings.v2';
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const ROOM_PREFIX = 'craterclash-v1-';
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
 let view = 1;
+// The 960x600 game frame is scaled to fit. On wide phone screens extra room on the sides,
+// and on tall (portrait) screens extra room below, holds big touch controls.
+const LAY = { cw: W, ch: H, ox: 0, side: null };
 function resize() {
-  const s = Math.min(innerWidth / W, innerHeight / H), d = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = Math.round(W * s * d); cv.height = Math.round(H * s * d);
-  cv.style.width = Math.round(W * s) + 'px'; cv.style.height = Math.round(H * s) + 'px';
+  const vv = window.visualViewport, vw = (vv && vv.width) || innerWidth, vh = (vv && vv.height) || innerHeight;
+  const ar = vw / vh, base = W / H;
+  LAY.cw = W; LAY.ch = H; LAY.ox = 0; LAY.side = null;
+  if (ar > base * 1.15) { const cw = Math.min(Math.round(H * ar), W + 2 * 260); if (cw - W >= 200) { LAY.cw = cw; LAY.ox = (cw - W) / 2; LAY.side = 'lr'; } }
+  else if (ar < base * 0.9) { const ch = Math.min(Math.round(W / ar), H + 780); if (ch - H >= 220) { LAY.ch = ch; LAY.side = 'bottom'; } }
+  const s = Math.min(vw / LAY.cw, vh / LAY.ch), d = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(LAY.cw * s * d); cv.height = Math.round(LAY.ch * s * d);
+  cv.style.width = Math.round(LAY.cw * s) + 'px'; cv.style.height = Math.round(LAY.ch * s) + 'px';
   view = s * d;
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+resize();
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -97,7 +108,7 @@ const S = {
   mode: 'menu', // menu | play | roundEnd | shop | matchEnd
   slots: PL.map((p, i) => ({ kind: i < 2 ? 'human' : i < 4 ? 'bot' : 'off', owner: 'local', name: p.name })),
   rounds: 3, round: 0, wind: 0, turn: 0, turnNo: 0, phase: 'aim',
-  settings: { wind: 'random', gravity: 'random', hills: 'random', edges: 'random' },
+  settings: { wind: 'random', gravity: 'random', hills: 'random', edges: 'bounce' },
   cur: { wind: 'normal', gravity: 'normal', hills: 'rolling', edges: 'open' }, g: GRAV.normal,
   surf: new Float32Array(W), terrV: 0,
   tanks: [], stock: [], proj: [], booms: [], flames: [], texts: [],
@@ -678,6 +689,7 @@ function onKey(code) {
       const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
       if (k === 0) cycleRounds(); else if (k > 0) cycleSetting(Object.keys(OPTS)[k - 1]);
       else if (code === 'KeyR') randomizeAll();
+      else if (code === 'KeyD') resetDefaults();
       else if (code === 'Enter' || code === 'Escape' || code === 'KeyS') showSettings = false;
       return;
     }
@@ -718,9 +730,10 @@ function cycleRounds() { S.rounds = ROUND_OPTS[(ROUND_OPTS.indexOf(S.rounds) + 1
 function setSetting(k, v) { S.settings[k] = v; saveSettings(); sfx.beep(560); }
 function cycleSetting(k) { const all = ['random'].concat(OPTS[k]); setSetting(k, all[(all.indexOf(S.settings[k]) + 1) % all.length]); }
 function randomizeAll() { for (const k of Object.keys(OPTS)) S.settings[k] = 'random'; saveSettings(); sfx.beep(700); }
+function resetDefaults() { S.settings = { wind: 'random', gravity: 'random', hills: 'random', edges: 'bounce' }; S.rounds = 3; saveSettings(); sfx.beep(520); }
 
 // pointer: buttons, hold-to-repeat bar buttons, and drag-to-aim
-function toLogical(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function toLogical(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * LAY.cw - LAY.ox, y: (e.clientY - r.top) / r.height * LAY.ch }; }
 let uiButtons = [];
 function hit(b, p) { return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; }
 function dragAim(p) {
@@ -742,7 +755,7 @@ cv.addEventListener('pointerdown', e => {
     if (b.act) b.act();
     return;
   }
-  if (S.mode === 'play' && p.y > TOP && p.y < FLOOR && myTurnTank()) { dragging = true; dragAim(p); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } }
+  if (S.mode === 'play' && p.y > TOP && p.y < FLOOR && p.x >= 0 && p.x <= W && myTurnTank()) { dragging = true; dragAim(p); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } }
   else if (S.mode === 'roundEnd' && NET.role !== 'client' && S.endT > 1) goShop();
 });
 cv.addEventListener('pointermove', e => { if (dragging) dragAim(toLogical(e)); });
@@ -834,6 +847,16 @@ function drawWorld(dt) {
   if (!sky) sky = buildSky();
   ctx.drawImage(sky, 0, 0, W, H);
   drawTerrain();
+  if (S.cur.edges === 'bounce') {
+    for (const x of [0, W - 6]) {
+      ctx.fillStyle = '#9a9a9a'; ctx.fillRect(x, TOP, 6, FLOOR - TOP);
+      ctx.fillStyle = '#e0b52c'; for (let y = TOP; y < FLOOR; y += 24) ctx.fillRect(x, y, 6, 12);
+    }
+  } else if (S.cur.edges === 'wrap') {
+    ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(143,233,255,.6)'; ctx.lineWidth = 3;
+    for (const x of [2, W - 2]) { ctx.beginPath(); ctx.moveTo(x, TOP); ctx.lineTo(x, FLOOR); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
   for (const f of S.flames) for (let x = f.x0; x <= f.x1; x += 7) {
     const s = S.surf[clamp(x | 0, 0, W - 1)], h = 8 + Math.random() * 12 * Math.min(1, f.t);
     ctx.fillStyle = Math.random() < 0.5 ? '#ff6a2a' : '#ffc04d';
@@ -877,7 +900,8 @@ function drawWorld(dt) {
 function button(x, y, w, h, label, act, style, hold) {
   ctx.fillStyle = style === 'primary' ? '#e8553f' : style === 'off' ? '#2a2520' : '#3a322b'; rr(x, y, w, h, 8); ctx.fill();
   ctx.strokeStyle = style === 'primary' ? '#ffb19f' : '#6b6258'; ctx.lineWidth = 2; rr(x, y, w, h, 8); ctx.stroke();
-  ctx.fillStyle = style === 'off' ? '#6b6258' : '#fff'; ctx.font = 'bold ' + (h < 40 ? 14 : 17) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + 6);
+  const fs = h >= 90 ? 28 : h >= 64 ? 22 : h < 40 ? 14 : 17;
+  ctx.fillStyle = style === 'off' ? '#6b6258' : '#fff'; ctx.font = 'bold ' + fs + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + fs * 0.35);
   if (act || hold) uiButtons.push({ x, y, w, h, act, hold });
 }
 function bigText(t, y, size, color) {
@@ -939,7 +963,7 @@ function drawSettings() {
   ctx.fillStyle = 'rgba(10,8,14,.75)'; ctx.fillRect(0, 0, W, H);
   bigText('MATCH SETTINGS', 62, 44, '#ffd34d');
   ctx.font = '13px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.textAlign = 'center';
-  ctx.fillText('Random lets the game pick a new one every round. Your choices are remembered on this device.', W / 2, 92);
+  ctx.fillText('Shells bounce off the walls unless you change Screen edges. Random picks a new one every round. Choices are remembered here.', W / 2, 92);
   const rows = [['Rounds', ROUND_OPTS.map(String), String(S.rounds), v => { S.rounds = +v; saveSettings(); sfx.beep(600); }]]
     .concat(Object.keys(OPTS).map(k => [SET_LABEL[k], ['random'].concat(OPTS[k]), S.settings[k], v => setSetting(k, v)]));
   rows.forEach(([label, opts, cur, set], r) => {
@@ -951,8 +975,9 @@ function drawSettings() {
       button(x, y, 130, 44, name, () => set(o), o === cur ? 'primary' : '');
     });
   });
-  button(W / 2 - 230, 500, 210, 48, 'Randomize all (R)', randomizeAll, '');
-  button(W / 2 + 20, 500, 210, 48, 'Done (Enter)', () => { showSettings = false; }, 'primary');
+  button(W / 2 - 345, 500, 210, 48, 'Randomize all (R)', randomizeAll, '');
+  button(W / 2 - 105, 500, 210, 48, 'Defaults (D)', resetDefaults, '');
+  button(W / 2 + 135, 500, 210, 48, 'Done (Enter)', () => { showSettings = false; }, 'primary');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
   ctx.fillText('Keys 1 to 5 step through each row. Moon gravity makes long floaty shots; wrap sends shells out one side and in the other.', W / 2, 575);
 }
@@ -1064,17 +1089,73 @@ function drawShop() {
   ctx.fillText('Light Shells are always unlimited. Shields switch on at the start of the next round; parachutes open by themselves when you fall.', W / 2, 505);
 }
 
+function frameT() { ctx.setTransform(view, 0, 0, view, LAY.ox * view, 0); }
+function drawPad() {
+  if (!LAY.side || S.mode !== 'play') return;
+  const mine = myTurnTank(), cur = S.tanks[S.turn], src = mine ? aim : cur || aim;
+  const w = WEAPONS[src.wi | 0] || WEAPONS[0], st = cur ? myStock(cur.i) : null, n = st ? st.ammo[src.wi | 0] : -1;
+  const sty = mine ? '' : 'off', who = cur && S.slots[cur.i];
+  ctx.fillStyle = '#14110e';
+  if (LAY.side === 'lr') {
+    const pw = LAY.ox, bw = pw - 20, lx = -pw + 10, rx = W + 10, bh = 118;
+    ctx.fillRect(-pw, 0, pw, H); ctx.fillRect(W, 0, pw, H);
+    ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#f3ece2';
+    ctx.fillText('Angle ' + Math.round(src.ang) + '\u00b0', lx + bw / 2, 34); ctx.fillText('Power ' + Math.round(src.pow), lx + bw / 2, 58);
+    button(lx, 76, bw, bh, 'Aim left', null, sty, mine ? 'angL' : null);
+    button(lx, 76 + (bh + 10), bw, bh, 'Aim right', null, sty, mine ? 'angR' : null);
+    button(lx, 76 + 2 * (bh + 10), bw, bh, 'Power +', null, sty, mine ? 'powUp' : null);
+    button(lx, 76 + 3 * (bh + 10), bw, 120, 'Power -', null, sty, mine ? 'powDn' : null);
+    ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; ctx.fillText(w.name, rx + bw / 2, 34);
+    ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText(n < 0 ? 'unlimited' : n + ' left', rx + bw / 2, 56);
+    button(rx, 76, bw, 100, 'Prev weapon', mine ? () => cycleWeapon(-1) : null, sty);
+    button(rx, 186, bw, 100, 'Next weapon', mine ? () => cycleWeapon(1) : null, sty);
+    button(rx, 300, bw, 290, mine ? 'FIRE' : 'Wait', mine ? doFire : null, mine ? 'primary' : 'off');
+    if (!mine && who) { ctx.font = '15px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center'; ctx.fillText(who.name + "'s turn", rx + bw / 2, 490); }
+  } else {
+    const ph = LAY.ch - H, top = H;
+    ctx.fillRect(0, top, W, ph);
+    ctx.textAlign = 'center'; ctx.font = 'bold 34px sans-serif'; ctx.fillStyle = '#f3ece2';
+    ctx.fillText('Angle ' + Math.round(src.ang) + '\u00b0   Power ' + Math.round(src.pow), W / 2, top + 48);
+    ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = w.color; ctx.fillText(w.name + (n < 0 ? '' : '  (' + n + ' left)'), W / 2, top + 92);
+    const bh = Math.max(90, Math.min(190, (ph - 190) / 3)), gap = 14, bw = (W - 3 * gap) / 2, qw = (W - 4 * gap) / 4;
+    let y = top + 116;
+    button(gap, y, bw, bh, 'Aim left', null, sty, mine ? 'angL' : null); button(gap * 2 + bw, y, bw, bh, 'Aim right', null, sty, mine ? 'angR' : null); y += bh + gap;
+    button(gap, y, bw, bh, 'Power -', null, sty, mine ? 'powDn' : null); button(gap * 2 + bw, y, bw, bh, 'Power +', null, sty, mine ? 'powUp' : null); y += bh + gap;
+    button(gap, y, qw, bh, 'Prev', mine ? () => cycleWeapon(-1) : null, sty); button(gap * 2 + qw, y, qw, bh, 'Next', mine ? () => cycleWeapon(1) : null, sty);
+    button(gap * 3 + qw * 2, y, qw * 2 + gap, bh, mine ? 'FIRE' : (who ? who.name + "'s turn" : 'Wait'), mine ? doFire : null, mine ? 'primary' : 'off');
+    y += bh + gap;
+    if (isTouch && y + 40 < LAY.ch) { ctx.font = '24px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Turn your phone sideways for a bigger view.', W / 2, Math.min(LAY.ch - 24, y + 44)); }
+  }
+}
+function drawExtras() {
+  // full screen helps on phones; iPhones don't allow it for web pages, so the button only shows where it works
+  if (isTouch && S.mode === 'menu' && !showSettings && document.fullscreenEnabled && !document.fullscreenElement) {
+    button(W - 130, 8, 122, 32, 'Full screen', () => {
+      document.documentElement.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } }).catch(() => {});
+    }, '');
+  }
+  if (LAY.side === 'bottom' && S.mode !== 'play' && isTouch) {
+    const mid = H + Math.min(180, (LAY.ch - H) / 2);
+    ctx.textAlign = 'center'; ctx.font = 'bold 32px sans-serif'; ctx.fillStyle = '#ffd34d'; ctx.fillText('Turn your phone sideways', W / 2, mid);
+    ctx.font = '22px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText('The game is easier to see and play that way.', W / 2, mid + 40);
+  }
+}
 function draw(dt) {
   uiButtons = [];
   ctx.setTransform(view, 0, 0, view, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  if (S.mode === 'menu') { if (showSettings && NET.role !== 'client') drawSettings(); else drawMenu(); return; }
-  if (S.mode === 'shop') { drawShop(); return; }
+  ctx.fillStyle = '#0b0910'; ctx.fillRect(0, 0, LAY.cw, LAY.ch);
+  frameT();
+  if (S.mode === 'menu') { if (showSettings && NET.role !== 'client') drawSettings(); else drawMenu(); drawExtras(); return; }
+  if (S.mode === 'shop') { drawShop(); drawExtras(); return; }
   if (shake > 0) ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
   drawWorld(dt);
-  ctx.setTransform(view, 0, 0, view, 0, 0);
+  ctx.restore();
+  frameT();
   drawHUD();
   drawBar();
+  drawPad();
+  drawExtras();
   if (S.mode === 'play' && paused && NET.role === 'local') {
     ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(0, 0, W, H);
     bigText('PAUSED', H / 2 - 60, 56, '#ffd34d');
@@ -1115,5 +1196,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, doFire, doBuy, doDone, aim };
+  hostRoom, joinRoom, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();

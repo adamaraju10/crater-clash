@@ -28,13 +28,17 @@ On the setup screen, click a seat (or press 1 to 8) to make it a player, a bot o
 
 ## Match settings
 
-Press **Settings (S)** on the setup screen. Each setting can be fixed or left on **Random**, which picks a new one every round (the round banner and the top bar show what it picked). **Randomize all** puts every setting back on Random. Choices are remembered on that device, and the host's choices apply to everyone in an online room.
+Press **Settings (S)** on the setup screen. Shells bounce off the side walls unless you change Screen edges. Each setting can be fixed or left on **Random**, which picks a new one every round (the round banner and the top bar show what it picked). **Randomize all** puts every setting on Random, and **Defaults** goes back to the starting setup. Choices are remembered on that device, and the host's choices apply to everyone in an online room.
 
 - **Rounds:** 1, 3, 5, 7 or 10
 - **Wind:** off, calm, normal or wild
 - **Gravity:** moon, normal or heavy
 - **Hills:** flat, rolling or mountains
-- **Screen edges:** open (shells fly off), bounce, or wrap (out one side, in the other)
+- **Screen edges:** bounce (the default: shells rebound off the side walls), open (shells fly off), or wrap (out one side, in the other)
+
+## Phones
+
+Hold the phone sideways. The game fills the screen and puts big Aim, Power, Weapon and FIRE buttons down both sides; you can also drag from your tank to aim. On Android, the Full screen button on the setup screen hides the browser bars.
 
 ## Arsenal (the same for every tank)
 
