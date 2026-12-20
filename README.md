@@ -50,7 +50,7 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 - **Wind:** off, calm, normal or wild (default Random). Wind shifts a little every turn unless it's off. The top of the screen shows its strength and direction.
 - **Gravity:** moon, normal or heavy (default Random)
 - **Hills:** flat, rolling or mountains (default Random)
-- **Screen edges:** bounce, open or wrap (default **Bounce**, so shells rebound off the side walls, which are drawn in yellow and grey). Open lets shells fly off the screen. Wrap sends them out one side and back in the other.
+- **Screen edges:** bounce, open or wrap (default **Bounce**, so shells rebound off the side walls and the ceiling, which are drawn in yellow and grey). Open lets shells fly off the screen. Wrap sends them out one side and back in the other. In Open and Wrap, a shell that flies above the screen shows as a marker on the top edge with an arrow (up or coming down) and how high it is.
 
 **Random** lets the game pick a new choice every round. The round banner and the top bar show what it picked. **Randomize all** sets every setting to Random, and **Defaults** goes back to the starting setup.
 
@@ -69,6 +69,12 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Fire Bomb | Sets the ground on fire | $90 | 0 |
 | Dirt Mound | Piles up a hill of dirt | $40 | 1 |
 | Dirt Digger | Scoops out a big hole | $40 | 1 |
+| Seeker | Curves toward the nearest tank as it falls | $150 | 0 |
+| Skipper | Skims along the ground and blows on the third hop | $70 | 0 |
+| Drill Bomb | Burrows through the dirt and erupts under a tank | $140 | 0 |
+| Acid Rain | A cloud that drips damage below it now and for the next two turns | $160 | 0 |
+| Shockwave | Small blast that shoves nearby tanks sideways, maybe off a ledge | $80 | 0 |
+| Sky Strike | Marks a spot; three shells drop on it before the next player aims | $220 | 0 |
 | Shield | Soaks up 50 damage, switches on at the start of the next round | $120 | 0 |
 | Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
 
@@ -79,7 +85,7 @@ After each round, every tank earns cash: $50 for taking part, $1 per point of da
 ## Tips
 
 - Tanks fall when the ground under them is blown away. A long fall hurts unless you have a parachute.
-- With Bounce on, a shot that misses can come back off the wall, toward you as well as your enemies.
+- With Bounce on, a shot that misses can come back off a wall or the ceiling, toward you as well as your enemies.
 - Ramp up with Heavy Shells and save the nukes for when tanks are bunched together.
 
 ## Built with

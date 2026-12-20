@@ -4,6 +4,9 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- Six new weapons in the shop: Seeker, Skipper, Drill Bomb, Acid Rain, Shockwave and Sky Strike. Bots buy and use them too.
+- With Screen edges on Bounce, shells now bounce off the ceiling as well as the side walls, and the ceiling is drawn like the walls.
+- In Open and Wrap, a shell above the screen shows as a marker on the top edge that follows it, with an arrow and how high it is, so you can follow every shot. The height readout was Abhishek's idea (GitHub: adamaraju12).
 - Online rooms now run through a free Cloudflare Worker instead of direct PeerJS links, so cousins in other cities and on mobile data can join. The `worker/` folder and `wrangler.toml` hold it.
 - Online rooms survive a dropped connection: if the host or a player switches apps (for example to share the invite) or loses signal, the game reconnects for up to 2 minutes, and a returning player gets their tank back from the bot.
 - Online games send about 8 times less data: the host sends only what changed, and almost nothing while someone is aiming.

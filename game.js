@@ -63,8 +63,16 @@ const WEAPONS = [
   { id: 'fire',    name: 'Fire Bomb',      kind: 'fire',    r: 16,  dmg: 12,  price: 90,  start: 0,  color: '#ff6a2a', desc: 'Sets the ground on fire' },
   { id: 'mound',   name: 'Dirt Mound',     kind: 'mound',   r: 60,  dmg: 0,   price: 40,  start: 1,  color: '#b07a4a', desc: 'Piles up a hill of dirt' },
   { id: 'dig',     name: 'Dirt Digger',    kind: 'dig',     r: 70,  dmg: 6,   price: 40,  start: 1,  color: '#8a6440', desc: 'Scoops out a big hole' },
+  { id: 'seek',    name: 'Seeker',         kind: 'seek',    r: 28,  dmg: 44,  price: 150, start: 0,  color: '#ff5d7a', desc: 'Curves toward the nearest tank as it falls' },
+  { id: 'skip',    name: 'Skipper',        kind: 'skip',    r: 30,  dmg: 44,  price: 70,  start: 0,  color: '#4d7cff', desc: 'Skims along the ground, blows on the third hop' },
+  { id: 'drill',   name: 'Drill Bomb',     kind: 'drill',   r: 34,  dmg: 58,  price: 140, start: 0,  color: '#d9a066', desc: 'Burrows into the dirt, erupts under a tank' },
+  { id: 'acid',    name: 'Acid Rain',      kind: 'acid',    r: 95,  dmg: 7,   price: 160, start: 0,  color: '#b6ff3b', desc: 'A cloud that drips damage for three turns' },
+  { id: 'shove',   name: 'Shockwave',      kind: 'shove',   r: 20,  dmg: 14,  price: 80,  start: 0,  color: '#d8e0ff', desc: 'Small blast that shoves tanks sideways' },
+  { id: 'strike',  name: 'Sky Strike',     kind: 'strike',  r: 30,  dmg: 40,  price: 220, start: 0,  color: '#ff3b3b', desc: 'Marks a spot; three shells drop there next turn' },
 ];
 const CLUSTER_CHILD = { id: 'bomblet', name: 'Bomblet', kind: 'blast', r: 20, dmg: 24, color: '#ff9a3c' };
+const STRIKE_CHILD = { id: 'strikeShell', name: 'Strike Shell', kind: 'blast', r: 30, dmg: 40, color: '#ff3b3b' };
+const SHOP_COLS = 6;
 const ITEMS = [{ id: 'shield', name: 'Shield', price: 120, desc: 'Soaks up 50 damage next round' },
                { id: 'chute', name: 'Parachute', price: 60, desc: 'No damage from one fall' }];
 const SHOP = WEAPONS.slice(1).map((w, k) => ({ type: 'w', wi: k + 1, id: w.id, name: w.name, price: w.price, desc: w.desc }))
@@ -112,7 +120,7 @@ const S = {
   settings: { wind: 'random', gravity: 'random', hills: 'random', edges: 'bounce' },
   cur: { wind: 'normal', gravity: 'normal', hills: 'rolling', edges: 'open' }, g: GRAV.normal,
   surf: new Float32Array(W), terrV: 0,
-  tanks: [], stock: [], proj: [], booms: [], flames: [], texts: [],
+  tanks: [], stock: [], proj: [], booms: [], flames: [], clouds: [], marks: [], texts: [],
   shopPending: [], roundWinner: -1, matchWinner: -1, flash: 0,
   nextId: 1, waitT: 0, endT: 0, bot: null,
 };
@@ -379,8 +387,10 @@ function packState(withSurf) {
     tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen })),
     stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, wins: st.wins, kills: st.kills, earn: st.earn })),
     proj: S.proj.map(p => ({ id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind })),
-    booms: S.booms.map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), r: b.r, t: r1(b.t * 10) / 10, dur: b.dur, nuke: b.nuke, color: b.color, kill: b.kill })),
+    booms: S.booms.map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), r: b.r, t: r1(b.t * 10) / 10, dur: b.dur, nuke: b.nuke, color: b.color, kill: b.kill, ring: b.ring })),
     flames: S.flames.map(f => ({ id: f.id, x0: f.x0 | 0, x1: f.x1 | 0, t: r1(f.t) })),
+    clouds: S.clouds.map(c => ({ id: c.id, x0: c.x0 | 0, x1: c.x1 | 0, y: c.y | 0, rain: r1(c.rainT), turns: c.turns })),
+    marks: S.marks.map(m => ({ x: m.x | 0, y: m.y | 0 })),
     texts: S.texts.map(t => ({ x: t.x | 0, y: t.y | 0, t: t.t, c: t.c, life: r1(t.life) })),
     shopPending: S.shopPending, roundWinner: S.roundWinner, matchWinner: S.matchWinner, flash: r1(S.flash), terrV: S.terrV,
     surf: withSurf ? Array.from(S.surf, v => Math.round(v)) : undefined,
@@ -388,7 +398,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -471,7 +481,7 @@ function startRound() {
   });
   S.tanks.sort((a, b) => a.i - b.i);
   S.terrV++;
-  S.proj = []; S.booms = []; S.flames = []; S.texts = [];
+  S.proj = []; S.booms = []; S.flames = []; S.clouds = []; S.marks = []; S.texts = [];
   S.wind = Math.round(rand(-1, 1) * WIND_MAX[S.cur.wind]);
   S.turn = S.round % S.tanks.length; S.turnNo++; S.phase = 'aim'; S.bot = null; S.waitT = 0;
   S.roundWinner = -1; S.mode = 'play';
@@ -481,11 +491,20 @@ function startRound() {
 function nextTurn() {
   const alive = S.tanks.filter(t => t.alive);
   if (alive.length <= 1) { endRound(); return; }
+  if (S.marks.length) { dropStrikes(); return; }   // marked spots get their shells before the next player aims
+  for (const c of S.clouds) if (c.turns > 0) { c.turns--; c.rainT = 2.2; }
   let k = S.turn;
   for (let n = 0; n < S.tanks.length; n++) { k = (k + 1) % S.tanks.length; if (S.tanks[k].alive) break; }
   S.turn = k; S.turnNo++; S.phase = 'aim'; S.bot = null; S.waitT = 0;
   const wm = WIND_MAX[S.cur.wind], ws = WIND_STEP[S.cur.wind];
   S.wind = clamp(Math.round(S.wind + rand(-ws, ws)), -wm, wm);
+}
+function dropStrikes() {
+  for (const m of S.marks) for (let k = 0; k < 3; k++) {
+    S.proj.push({ id: S.nextId++, x: clamp(m.x + (k - 1) * 26 + rand(-4, 4), 0, W - 1), y: TOP - 30, vx: 0, vy: 120, w: STRIKE_CHILD, owner: m.owner, age: 1, bounces: 0, rolling: false, child: true, delay: k * 0.35 });
+  }
+  if (S.marks.length) addText(W / 2, TOP + 40, 'Sky strike incoming!', '#ff8a8a');
+  S.marks = []; S.phase = 'resolve'; S.waitT = 0; S.bot = null;
 }
 function endRound() {
   const alive = S.tanks.filter(t => t.alive);
@@ -497,7 +516,7 @@ function endRound() {
     st.cash += st.earn;
   }
   if (w) S.stock[w.i].wins++;
-  S.endT = 0; S.proj = []; S.flames = [];
+  S.endT = 0; S.proj = []; S.flames = []; S.clouds = []; S.marks = [];
   if (S.round + 1 >= S.rounds) {
     let best = -1, bs = -1;
     for (const t of S.tanks) { const st = S.stock[t.i], sc = st.wins * 10000 + st.kills * 100 + st.dmg / 10; if (sc > bs) { bs = sc; best = t.i; } }
@@ -579,6 +598,28 @@ function detonate(p, x, y) {
     S.flames.push({ id: S.nextId++, x0: Math.max(0, x - 75), x1: Math.min(W - 1, x + 75), t: 2.6, owner: by });
     addBoom(x, y, 24, '#ff6a2a', false); return;
   }
+  if (w.kind === 'acid') {
+    addBoom(x, y, 16, w.color, false);
+    S.clouds.push({ id: S.nextId++, x0: Math.max(0, x - w.r), x1: Math.min(W - 1, x + w.r), y: TOP + 46, rainT: 2.2, turns: 2, owner: by });
+    return;
+  }
+  if (w.kind === 'shove') {
+    carve(x, y, 12); damageArea(x, y, w.r, w.dmg, by);
+    S.booms.push({ id: S.nextId++, x, y, r: 120, t: 0, dur: 0.6, nuke: false, color: 'rgba(216,224,255,.5)', kill: false, ring: true });
+    for (const t of S.tanks) {
+      if (!t.alive) continue;
+      const d = Math.abs(t.x - x); if (d > 120 || Math.abs(t.y - y) > 140) continue;
+      const dir = t.x === x ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(t.x - x);
+      t.slide = (t.slide || 0) + dir * (25 + 85 * (1 - d / 120));
+    }
+    return;
+  }
+  if (w.kind === 'strike') {
+    S.marks.push({ x, y: Math.min(y, S.surf[x | 0]), owner: by });
+    addBoom(x, y, 10, w.color, false);
+    addText(x, y - 30, 'target marked', '#ff8a8a');
+    return;
+  }
   carve(x, y, w.r * 0.85);
   damageArea(x, y, w.r, w.dmg, by);
   addBoom(x, y, w.r, w.color, w.nuke);
@@ -598,6 +639,20 @@ function edgeWrapBounce(p) {
   return false;
 }
 function stepProj(p, dt) {
+  if (p.delay > 0) { p.delay -= dt; return; }
+  if (p.drilling) {   // tunnels along under the surface until it is below a tank
+    p.dist += 240 * dt;
+    let nx = p.x + p.dir * 240 * dt;
+    if (nx < 0 || nx >= W) {
+      if (S.cur.edges === 'wrap') nx = (nx + W) % W;
+      else if (S.cur.edges === 'bounce') { p.dir = -p.dir; nx = clamp(p.x, 0, W - 1); }
+      else { detonate(p, clamp(p.x, 0, W - 1), S.surf[clamp(p.x | 0, 0, W - 1)]); return; }
+    }
+    p.x = nx; p.y = S.surf[nx | 0] + 12; p.vx = p.dir * 240; p.vy = 0;
+    for (const t of S.tanks) if (t.alive && (t !== p.owner || p.dist > 60) && Math.abs(t.x - p.x) < 7) { detonate(p, p.x, S.surf[p.x | 0] + 2); return; }
+    if (p.dist > 200) detonate(p, p.x, S.surf[p.x | 0] + 2);
+    return;
+  }
   if (p.rolling) {
     p.rollT += dt;
     let nx = p.x + p.dir * 150 * dt;
@@ -613,7 +668,13 @@ function stepProj(p, dt) {
     return;
   }
   p.age += dt;
+  if (p.w.kind === 'seek' && p.vy > 0) {   // homes in on the nearest tank on the way down
+    let best = null, bd = 1e9;
+    for (const t of S.tanks) if (t.alive && t !== p.owner) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < bd) { bd = d; best = t; } }
+    if (best) { const want = clamp((best.x - p.x) * 2.5, -320, 320); p.vx += (want - p.vx) * Math.min(1, 3 * dt); }
+  }
   p.vx += S.wind * WINDK * dt; p.vy += S.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+  if (S.cur.edges === 'bounce' && p.y < TOP && p.vy < 0) { p.y = 2 * TOP - p.y; p.vy = -p.vy * 0.85; }   // the ceiling is a wall too
   if ((p.x < 0 || p.x >= W) && edgeWrapBounce(p)) { /* kept in play */ }
   else if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
   if (p.w.kind === 'cluster' && p.vy > 0) {
@@ -632,6 +693,14 @@ function stepProj(p, dt) {
       if (Math.hypot(p.vx, p.vy) < 40) detonate(p, p.x, p.y);
       return;
     }
+    if (p.w.kind === 'skip' && p.bounces < 2) {   // two low skips, then it goes off on the third touch
+      const dir = p.vx >= 0 ? 1 : -1;
+      p.vx = dir * Math.max(170, Math.abs(p.vx) * 0.9); p.vy = -Math.max(180, Math.abs(p.vy) * 0.4);
+      p.y = Math.min(s, FLOOR) - 2; p.bounces++;
+      addBoom(p.x, p.y, 8, '#b07a4a', false);
+      return;
+    }
+    if (p.w.kind === 'drill') { p.drilling = true; p.dist = 0; p.dir = p.vx >= 0 ? 1 : -1; p.y = Math.min(s, FLOOR) + 12; return; }
     if (p.w.kind === 'roll') {
       const xi = p.x | 0, l = S.surf[Math.max(0, xi - 6)], r = S.surf[Math.min(W - 1, xi + 6)];
       p.rolling = true; p.rollT = 0; p.y = s; p.dir = r > l + 0.5 ? 1 : l > r + 0.5 ? -1 : (p.vx >= 0 ? 1 : -1);
@@ -671,6 +740,7 @@ function simLand(t, angDeg, pow) {
   let x = t.x + c * 18, y = t.y - 13 - s * 18, vx = c * pow * VS, vy = -s * pow * VS;
   for (let k = 0; k < 1300; k++) {
     vx += S.wind * WINDK * STEP; vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    if (S.cur.edges === 'bounce' && y < TOP && vy < 0) { y = 2 * TOP - y; vy = -vy * 0.85; }
     if (x < 0 || x >= W) {
       if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
       else if (S.cur.edges === 'bounce') { x = clamp(x < 0 ? -x : 2 * (W - 1) - x, 0, W - 1); vx = -vx * 0.85; }
@@ -700,6 +770,8 @@ function planBot(t) {
     if (!hasAmmo(st.ammo[wi]) || w.kind === 'mound' || w.kind === 'dig') return;
     let r = w.r, dmg = w.dmg;
     if (w.kind === 'cluster') { r = 55; dmg = 40; } else if (w.kind === 'fire') { r = 75; dmg = 30; }
+    else if (w.kind === 'seek') { r = 45; } else if (w.kind === 'skip') { r = 40; dmg = 36; } else if (w.kind === 'drill') { r = 50; }
+    else if (w.kind === 'acid') { r = 95; dmg = 40; } else if (w.kind === 'shove') { r = 90; dmg = 22; } else if (w.kind === 'strike') { r = 50; dmg = 85; }
     if (Math.hypot(t.x - land.x, t.y - 7 - land.y) < r + TR + 14) return;  // never blow yourself up
     let v = 0;
     for (const o of enemies) { const d = Math.hypot(o.x - land.x, o.y - 7 - land.y); if (d < r + TR) { const f = clamp(1 - Math.max(0, d - TR) / r, 0, 1), hit = dmg * Math.pow(f, 0.7); v += Math.min(o.hp, hit) + (hit >= o.hp ? 40 : 0); } }
@@ -739,8 +811,23 @@ function update(dt) {
     for (const t of S.tanks) if (t.alive && t.x >= f.x0 && t.x <= f.x1 && Math.abs(t.y - S.surf[t.x | 0]) < 24) { t.burn += 12 * dt; if (t.burn >= 4) { hurt(t, t.burn, f.owner); t.burn = 0; } }
   }
   S.flames = S.flames.filter(f => f.t > 0);
+  for (const c of S.clouds) {
+    if (c.rainT <= 0) continue;
+    c.rainT -= dt;
+    for (const t of S.tanks) if (t.alive && t.x >= c.x0 && t.x <= c.x1) { t.acid = (t.acid || 0) + 7 * dt; if (t.acid >= 3) { hurt(t, t.acid, c.owner); t.acid = 0; } }
+  }
+  S.clouds = S.clouds.filter(c => c.rainT > 0 || c.turns > 0);
+  let sliding = false;
+  for (const t of S.tanks) {
+    if (!t.slide) continue;
+    const step = Math.sign(t.slide) * Math.min(Math.abs(t.slide), 320 * dt);
+    let nx = t.x + step; t.slide -= step; if (Math.abs(t.slide) < 0.5) t.slide = 0;
+    if (nx < 12 || nx > W - 12) { if (S.cur.edges === 'wrap') nx = (nx + W) % W; else { nx = clamp(nx, 12, W - 12); t.slide = 0; } }
+    t.x = nx; const g = groundAt(t.x); if (g < t.y) t.y = g;   // pushed up a slope
+    sliding = sliding || !!t.slide;
+  }
   const falling = settleTanks(dt);
-  if (S.phase === 'resolve' && !S.proj.length && !S.flames.length && !falling && !S.booms.some(b => b.nuke)) {
+  if (S.phase === 'resolve' && !S.proj.length && !S.flames.length && !sliding && !falling && !S.booms.some(b => b.nuke) && !S.clouds.some(c => c.rainT > 0)) {
     S.waitT += dt; if (S.waitT > 0.6) nextTurn();
   }
 }
@@ -852,8 +939,8 @@ function onKey(code) {
     if (myShopSlot() < 0) return;
     if (code === 'ArrowRight' || code === 'KeyD') shopSel = (shopSel + 1) % SHOP.length;
     else if (code === 'ArrowLeft' || code === 'KeyA') shopSel = (shopSel + SHOP.length - 1) % SHOP.length;
-    else if (code === 'ArrowDown' || code === 'KeyS') shopSel = (shopSel + 4) % SHOP.length;
-    else if (code === 'ArrowUp' || code === 'KeyW') shopSel = (shopSel + SHOP.length - 4) % SHOP.length;
+    else if (code === 'ArrowDown' || code === 'KeyS') shopSel = (shopSel + SHOP_COLS) % SHOP.length;
+    else if (code === 'ArrowUp' || code === 'KeyW') shopSel = (shopSel + SHOP.length - SHOP_COLS) % SHOP.length;
     else if (code === 'Space') doBuy(SHOP[shopSel].id);
     else if (code === 'Enter') doDone();
   } else if (S.mode === 'matchEnd') {
@@ -865,7 +952,7 @@ function onKey(code) {
 function leaveMatch() {
   paused = false;
   if (NET.role === 'client') { leaveOnline('You left the room.'); return; }
-  S.mode = 'menu'; S.proj = []; S.flames = []; S.shopPending = [];
+  S.mode = 'menu'; S.proj = []; S.flames = []; S.clouds = []; S.marks = []; S.shopPending = [];
 }
 function exitFullscreen() { try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* ignore */ } }
 const MODES = ['human', 'bot', 'off'];
@@ -920,9 +1007,10 @@ function burst(x, y, n, colors, spd, life, size) {
 function fxScan(dt) {
   for (const b of S.booms) if (!seenBoom.has(b.id)) {
     seenBoom.add(b.id);
-    sfx.boom(b.r, b.nuke);
-    shake = Math.max(shake, b.nuke ? 16 : 4 + b.r / 8);
-    burst(b.x, b.y, b.nuke ? 70 : 18 + b.r / 2, [b.color, '#fff3b0', '#8a6440', '#5a4430'], b.nuke ? 420 : 160 + b.r * 2, b.nuke ? 1.6 : 0.9, b.nuke ? 5 : 3);
+    const br = b.ring ? 24 : b.r;
+    sfx.boom(br, b.nuke);
+    shake = Math.max(shake, b.nuke ? 16 : 4 + br / 8);
+    if (!b.ring) burst(b.x, b.y, b.nuke ? 70 : 18 + b.r / 2, [b.color, '#fff3b0', '#8a6440', '#5a4430'], b.nuke ? 420 : 160 + b.r * 2, b.nuke ? 1.6 : 0.9, b.nuke ? 5 : 3);
   }
   const ids = new Set();
   for (const p of S.proj) {
@@ -1002,6 +1090,8 @@ function drawWorld(dt) {
       ctx.fillStyle = '#9a9a9a'; ctx.fillRect(x, TOP, 6, FLOOR - TOP);
       ctx.fillStyle = '#e0b52c'; for (let y = TOP; y < FLOOR; y += 24) ctx.fillRect(x, y, 6, 12);
     }
+    ctx.fillStyle = '#9a9a9a'; ctx.fillRect(0, TOP, W, 5);   // ceiling
+    ctx.fillStyle = '#e0b52c'; for (let x = 0; x < W; x += 24) ctx.fillRect(x, TOP, 12, 5);
   } else if (S.cur.edges === 'wrap') {
     ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(143,233,255,.6)'; ctx.lineWidth = 3;
     for (const x of [2, W - 2]) { ctx.beginPath(); ctx.moveTo(x, TOP); ctx.lineTo(x, FLOOR); ctx.stroke(); }
@@ -1011,6 +1101,23 @@ function drawWorld(dt) {
     const s = S.surf[clamp(x | 0, 0, W - 1)], h = 8 + Math.random() * 12 * Math.min(1, f.t);
     ctx.fillStyle = Math.random() < 0.5 ? '#ff6a2a' : '#ffc04d';
     ctx.beginPath(); ctx.moveTo(x - 4, s + 1); ctx.lineTo(x + 4, s + 1); ctx.lineTo(x + rand(-2, 2), s - h); ctx.closePath(); ctx.fill();
+  }
+  for (const m of S.marks) {   // sky strike target
+    const blink = 0.5 + 0.5 * Math.sin(performance.now() / 120);
+    ctx.strokeStyle = 'rgba(255,70,70,' + (0.4 + 0.5 * blink) + ')'; ctx.lineWidth = 2;
+    ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(m.x, TOP + 4); ctx.lineTo(m.x, m.y - 14); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(m.x, m.y - 4, 10, 0, TAU); ctx.moveTo(m.x - 15, m.y - 4); ctx.lineTo(m.x + 15, m.y - 4); ctx.stroke();
+  }
+  for (const c of S.clouds) {   // acid cloud, dripping while it rains
+    const mid = (c.x0 + c.x1) / 2, half = (c.x1 - c.x0) / 2;
+    if (c.rain > 0 || c.rainT > 0) {
+      ctx.strokeStyle = 'rgba(182,255,59,.7)'; ctx.lineWidth = 2;
+      for (let k = 0; k < 26; k++) { const x = c.x0 + Math.random() * (c.x1 - c.x0), y0 = c.y + 10 + Math.random() * (S.surf[clamp(x | 0, 0, W - 1)] - c.y - 20); ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x - 1, y0 + 9); ctx.stroke(); }
+    }
+    ctx.fillStyle = 'rgba(120,150,80,.8)';
+    for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.arc(mid + k * half / 3.6, c.y + Math.abs(k) * 3, 18 + (3 - Math.abs(k)) * 4, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = 'rgba(182,255,59,.9)'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    if (c.turns > 0) ctx.fillText(c.turns + ' more', mid, c.y + 4);
   }
   const mine = myTurnTank();
   for (const t of S.tanks) drawTank(t, mine === t ? aim.ang : t.ang);
@@ -1028,10 +1135,20 @@ function drawWorld(dt) {
     const tr = trails.get(p.id);
     if (tr && tr.length > 2) { ctx.strokeStyle = 'rgba(255,240,200,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tr[0], tr[1]); for (let k = 2; k < tr.length; k += 2) ctx.lineTo(tr[k], tr[k + 1]); ctx.stroke(); }
     const px = p.dx !== undefined ? p.dx : p.x, py = p.dy !== undefined ? p.dy : p.y;
-    ctx.fillStyle = p.c || (p.w && p.w.color) || '#fff'; ctx.beginPath(); ctx.arc(px, Math.max(TOP + 4, py), 3.5, 0, TAU); ctx.fill();
-    if (py < TOP) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(px - 5, TOP + 12); ctx.lineTo(px + 5, TOP + 12); ctx.lineTo(px, TOP + 4); ctx.fill(); }
+    const col = p.c || (p.w && p.w.color) || '#fff';
+    if (py >= TOP) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, TAU); ctx.fill(); }
+    else if (!(p.delay > 0)) {   // above the screen: a marker on the top edge follows it, with how high it is
+      const up = Math.round(TOP - py), mx = clamp(px, 14, W - 14), fall = p.vy > 0;
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; rr(mx - 22, TOP + 3, 44, 34, 6); ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath();
+      if (fall) { ctx.moveTo(mx - 7, TOP + 8); ctx.lineTo(mx + 7, TOP + 8); ctx.lineTo(mx, TOP + 18); }
+      else { ctx.moveTo(mx - 7, TOP + 18); ctx.lineTo(mx + 7, TOP + 18); ctx.lineTo(mx, TOP + 8); }
+      ctx.closePath(); ctx.fill();
+      ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(String(up), mx, TOP + 32);
+    }
   }
   for (const b of S.booms) {
+    if (b.ring) { const q = clamp(b.t / b.dur, 0, 1); ctx.strokeStyle = 'rgba(216,224,255,' + (0.8 * (1 - q)) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(b.x, b.y, 10 + b.r * q, 0, TAU); ctx.stroke(); continue; }
     const k = clamp(b.t / b.dur, 0, 1), rad = b.r * (b.nuke ? 0.4 + 0.8 * Math.sqrt(k) : 0.5 + 0.7 * Math.sqrt(k));
     const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, Math.max(1, rad));
     g.addColorStop(0, 'rgba(255,255,230,' + (1 - k) + ')'); g.addColorStop(0.5, b.color); g.addColorStop(1, 'rgba(255,80,20,0)');
@@ -1293,6 +1410,18 @@ function standings(y) {
   });
 }
 
+function fitText(t, x, y, maxW, size, weight) {
+  let fs = size; ctx.font = (weight ? weight + ' ' : '') + fs + 'px sans-serif';
+  while (fs > 9 && ctx.measureText(t).width > maxW) { fs--; ctx.font = (weight ? weight + ' ' : '') + fs + 'px sans-serif'; }
+  ctx.fillText(t, x, y);
+}
+function wrapLines(t, maxW, maxLines) {
+  const out = []; let cur = '';
+  for (const word of t.split(' ')) { const next = cur ? cur + ' ' + word : word; if (cur && ctx.measureText(next).width > maxW) { out.push(cur); cur = word; } else cur = next; }
+  if (cur) out.push(cur);
+  if (out.length > maxLines) { out.length = maxLines; out[maxLines - 1] += '...'; }
+  return out;
+}
 function drawShop() {
   if (!sky) sky = buildSky();
   ctx.drawImage(sky, 0, 0, W, H); ctx.fillStyle = 'rgba(10,8,14,.75)'; ctx.fillRect(0, 0, W, H);
@@ -1310,16 +1439,17 @@ function drawShop() {
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'left';
   ctx.fillText('Tap an item to buy one. Keyboard: arrows pick, Space buys, Enter is done. Stock carries into later rounds.', 30, 74);
   SHOP.forEach((it, k) => {
-    const c = k % 4, row = (k / 4) | 0, x = 30 + c * 228, y = 88 + row * 112, w = 216, h = 100;
+    const c = k % SHOP_COLS, row = (k / SHOP_COLS) | 0, x = 22 + c * 154, y = 86 + row * 112, w = 146, h = 104;
     const owned = it.type === 'w' ? st.ammo[it.wi] : it.id === 'shield' ? st.shields : st.chutes, afford = st.cash >= it.price;
     ctx.fillStyle = afford ? '#2c2531' : '#1d1920'; rr(x, y, w, h, 10); ctx.fill();
     ctx.strokeStyle = k === shopSel && !isTouch ? '#ffd34d' : '#463c4c'; ctx.lineWidth = k === shopSel && !isTouch ? 3 : 2; rr(x, y, w, h, 10); ctx.stroke();
     const col = it.type === 'w' ? WEAPONS[it.wi].color : '#8fe9ff';
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 22, y + 26, 9, 0, TAU); ctx.fill();
-    ctx.textAlign = 'left'; ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = afford ? '#f3ece2' : '#7a7068'; ctx.fillText(it.name, x + 40, y + 31);
-    ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText(it.desc, x + 14, y + 56);
-    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = afford ? '#7dffa0' : '#6b6258'; ctx.fillText('$' + it.price, x + 14, y + 84);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('have ' + owned, x + w - 14, y + 84);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 17, y + 22, 7, 0, TAU); ctx.fill();
+    ctx.textAlign = 'left'; ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = afford ? '#f3ece2' : '#7a7068'; fitText(it.name, x + 30, y + 27, w - 38, 14, 'bold');
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#a99d90';
+    wrapLines(it.desc, w - 20, 2).forEach((ln, j) => ctx.fillText(ln, x + 10, y + 48 + j * 14));
+    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = afford ? '#7dffa0' : '#6b6258'; ctx.fillText('$' + it.price, x + 10, y + 92);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('have ' + owned, x + w - 10, y + 92);
     uiButtons.push({ x, y, w, h, act: () => { shopSel = k; doBuy(it.id); } });
   });
   button(W / 2 - 110, 430, 220, 48, 'Done shopping (Enter)', doDone, 'primary');
