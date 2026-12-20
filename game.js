@@ -901,8 +901,10 @@ function drawWorld(dt) {
 function button(x, y, w, h, label, act, style, hold) {
   ctx.fillStyle = style === 'primary' ? '#e8553f' : style === 'off' ? '#2a2520' : '#3a322b'; rr(x, y, w, h, 8); ctx.fill();
   ctx.strokeStyle = style === 'primary' ? '#ffb19f' : '#6b6258'; ctx.lineWidth = 2; rr(x, y, w, h, 8); ctx.stroke();
-  const fs = h >= 90 ? 28 : h >= 64 ? 22 : h < 40 ? 14 : 17;
-  ctx.fillStyle = style === 'off' ? '#6b6258' : '#fff'; ctx.font = 'bold ' + fs + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + fs * 0.35);
+  let fs = h >= 90 ? 28 : h >= 64 ? 22 : h < 40 ? 14 : 17;
+  ctx.font = 'bold ' + fs + 'px sans-serif';
+  while (fs > 10 && ctx.measureText(label).width > w - 14) { fs -= 2; ctx.font = 'bold ' + fs + 'px sans-serif'; }
+  ctx.fillStyle = style === 'off' ? '#6b6258' : '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + fs * 0.35);
   if (act || hold) uiButtons.push({ x, y, w, h, act, hold });
 }
 function bigText(t, y, size, color) {
