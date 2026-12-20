@@ -1083,8 +1083,11 @@ function drawMenu() {
     ctx.fillText(s.kind === 'human' ? (online ? 'ONLINE' : 'PLAYER') : s.kind === 'bot' ? 'BOT' : 'OFF', x + 74, y + 62);
     ctx.font = '11px sans-serif'; ctx.fillStyle = '#8a7f74';
     const canRename = client ? i === NET.mySlot : !online;
-    ctx.fillText(client ? (i === NET.mySlot ? 'this is you' : '') : online ? 'joined from another device' : 'tap to switch', x + 74, y + 84);
-    if (canRename) button(x + w - 66, y + 66, 58, 26, 'Rename', () => renameSlot(i), '');
+    ctx.fillText(client ? (i === NET.mySlot ? 'this is you' : '') : online ? 'joined from another device' : '', x + 74, y + 84);
+    if (canRename) {
+      button(x + w - 82, y + 62, 74, 32, 'Rename', () => renameSlot(i), '');
+      uiButtons.push({ x: x + 70, y: y + 12, w: w - 76, h: 32, act: () => renameSlot(i) });   // tapping the name renames too
+    }
     if (!client && !online) uiButtons.push({ x, y, w, h, act: () => cycleSlot(i) });
   }
   const by = 352;
