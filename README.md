@@ -1,5 +1,7 @@
 # Crater Clash
 
+**Version 1.0** (see [CHANGELOG.md](CHANGELOG.md))
+
 An original turn-based tank artillery game for 2 to 8 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can take any seat.
 
 **Play:** https://nturaga.github.io/crater-clash/
