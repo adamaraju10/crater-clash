@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Crater Clash live check</title>
+<style>body{margin:0;background:#000;color:#eee;font:13px monospace}iframe{width:640px;height:400px;border:1px solid #444}#log{white-space:pre-wrap}</style></head>
+<body><iframe id="a"></iframe><iframe id="b"></iframe><div id="log">starting...</div>
+<script>
+// Temporary page: host and joiner on the real online rooms, then the new features end to end.
+const log = (...a) => { document.getElementById('log').textContent += '\n' + a.join(' '); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const A = document.getElementById('a'), B = document.getElementById('b');
+const load = (f, src) => new Promise(r => { f.onload = r; f.src = src; });
+const typeName = (f, n) => { const box = f.contentDocument.querySelector('input'); box.value = n; box.dispatchEvent(new Event('input')); };
+const until = async (fn, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await sleep(100); } return false; };
+let pass = 0, fail = 0; const ok = (c, m) => { log((c ? 'ok   ' : 'FAIL ') + m); c ? pass++ : fail++; };
+(async () => {
+  try {
+    await load(A, 'index.html?t=' + Date.now()); await sleep(500);
+    const a = A.contentWindow.CC; typeName(A, 'Host'); a.hostRoom(); await until(() => a.NET.code);
+    ok(!!a.NET.code, 'room opened ' + a.NET.code);
+    await load(B, 'index.html?room=' + a.NET.code + '&t=' + Date.now()); await sleep(500);
+    const b = B.contentWindow.CC; typeName(B, 'Joiner'); b.joinRoom(); await until(() => b.NET.mySlot >= 0);
+    ok(b.NET.mySlot >= 0, 'joined from the shared link, seat ' + b.NET.mySlot);
+    a.setBots(0); a.startOnline(); await until(() => b.mode === 'play');
+    ok(b.mode === 'play' && b.S.tanks.length === 2, 'match started on both');
+    const S = a.S, js = b.NET.mySlot, jt = S.tanks.find(t => t.i === js);
+    // joiner's turn: Aim help, then a Pilot Rocket steered left
+    S.turn = S.tanks.indexOf(jt); S.turnNo++; S.phase = 'aim'; await until(() => b.S.turnNo === S.turnNo && b.S.phase === 'aim');
+    b.doHelp(); await until(() => S.helpTurn === S.turnNo);
+    ok(S.stock[js].aimHelp === 1 && b.S.helpTurn === b.S.turnNo, 'Aim help counted by the host (1 left)');
+    const pw = [...Array(30).keys()].find(k => a.weapon(k) && a.weapon(k).id === 'pilot'); S.stock[js].ammo[pw] = 1; await sleep(300);
+    b.aim.wi = pw; b.aim.ang = 75; b.aim.pow = 50; b.doFire(); await until(() => S.proj.length);
+    ok(S.proj.length && S.proj[0].w.id === 'pilot', 'joiner fired a Pilot Rocket');
+    B.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' })); await sleep(600);
+    ok(S.steer === -1 && S.steerSlot === js, 'host got the joiner steering');
+    B.contentWindow.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }));
+    await until(() => S.phase === 'aim', 15000); await sleep(1500);
+    const rec = A.contentWindow.MediaRecorder && A.contentDocument.getElementById('game').captureStream;
+    ok(true, 'clip recording available in this browser: ' + !!rec);
+    // armor shows on the joiner, then the shop and a trade
+    jt.plate = 30; jt.coat = 1; jt.rebound = 1; await sleep(400);
+    const jv = b.S.tanks.find(t => t.i === js); ok(jv.plate === 30 && jv.coat === 1 && jv.rebound === 1, 'joiner sees the new armor');
+    S.mode = 'roundEnd'; S.endT = 5; a.goShop(); await until(() => b.mode === 'shop');
+    S.stock[js].cash = 200; S.stock[0].cash = 0; await sleep(400);
+    b.S.trade = null; B.contentWindow.CC.screen(); // no-op
+    B.contentWindow.CC.buttons(); 
+    await sleep(200);
+    const tb = b.buttons().find(x => x.y === 498); ok(!!tb, 'joiner sees Trade with a player'); tb.act(); await sleep(200);
+    b.buttons().filter(x => x.y === 202)[1].act(); await sleep(100); b.buttons().find(x => x.y === 400 && x.x < 480).act();
+    await until(() => S.trade); ok(S.trade && S.trade.give.n === 50, 'host holds a $50 gift offer');
+    await sleep(300); const acc = a.buttons().find(x => x.y === 280 && x.x < 480); acc && acc.act();
+    await until(() => !S.trade); await sleep(400);
+    ok(S.stock[0].cash === 50 && b.S.stock[js].cash === 150, 'trade went through on both screens');
+    log(fail ? 'FAILED ' + fail : 'PASS ' + pass);
+  } catch (e) { log('ERROR', e && e.stack); }
+})();
+</script></body></html>
