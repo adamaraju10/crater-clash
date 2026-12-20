@@ -198,6 +198,11 @@ function joinRoom() {
     peer.on('error', e => { leaveOnline(e && e.type === 'peer-unavailable' ? 'No room with code ' + NET.joinCode + '. Check the code.' : 'Online problem: ' + ((e && e.type) || 'unknown') + '.'); });
   });
 }
+function askJoin() {
+  if (NET.joinCode) { joinRoom(); return; }
+  let c = null; try { c = window.prompt('Room code?'); } catch (e) { /* ignore */ }
+  if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); joinRoom(); }
+}
 function leaveOnline(msg) {
   try { if (NET.peer) NET.peer.destroy(); } catch (e) { /* ignore */ }
   const wasClient = NET.role === 'client';
@@ -628,6 +633,8 @@ function onKey(code) {
     else if (code === 'KeyR') cycleRounds();
     else if (code === 'Enter' || code === 'Space') startMatch();
     else if (code === 'KeyM') sfx.toggle();
+    else if (code === 'KeyH' && NET.role === 'local') hostRoom();
+    else if (code === 'KeyJ' && NET.role === 'local') askJoin();
   } else if (S.mode === 'play') {
     if (code === 'Space' || code === 'Enter') { if (paused && NET.role === 'local') paused = false; else doFire(); }
     else if (code === 'KeyQ' && paused && NET.role === 'local') { paused = false; S.mode = 'menu'; }
@@ -909,9 +916,9 @@ function drawMenu() {
       ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#ffd34d'; ctx.fillText('Room code: ' + NET.code, W / 2, by + 78);
       ctx.font = '13px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('Friends open ' + joinLink() + ' and join. Each one gets a seat.', W / 2, by + 100);
     } else {
-      button(480, by, 190, 46, 'Host online room', hostRoom, '');
+      button(480, by, 190, 46, 'Host online (H)', hostRoom, '');
       if (NET.joinCode) button(685, by, 190, 46, 'Join room ' + NET.joinCode, joinRoom, 'primary');
-      else button(685, by, 190, 46, 'Join with a code', () => { let c = null; try { c = window.prompt('Room code?'); } catch (e) { /* ignore */ } if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); joinRoom(); } }, '');
+      else button(685, by, 190, 46, 'Join a room (J)', askJoin, '');
     }
   }
   if (NET.status) { ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#8fe9ff'; ctx.textAlign = 'center'; ctx.fillText(NET.status, W / 2, by + 124); }
