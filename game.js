@@ -24,7 +24,11 @@ let view = 1;
 // and on tall (portrait) screens extra room below, holds big touch controls.
 const LAY = { cw: W, ch: H, ox: 0, side: null };
 function resize() {
-  const vv = window.visualViewport, vw = (vv && vv.width) || innerWidth, vh = (vv && vv.height) || innerHeight;
+  const vv = window.visualViewport; let vw = (vv && vv.width) || innerWidth, vh = (vv && vv.height) || innerHeight;
+  try {   // keep clear of phone notches and the home bar (the page pads the body by the safe-area insets)
+    const cs = getComputedStyle(document.body), px = k => parseFloat(cs[k]) || 0;
+    vw = Math.max(200, vw - px('paddingLeft') - px('paddingRight')); vh = Math.max(150, vh - px('paddingTop') - px('paddingBottom'));
+  } catch (e) { /* no styles yet */ }
   const ar = vw / vh, base = W / H;
   LAY.cw = W; LAY.ch = H; LAY.ox = 0; LAY.side = null;
   if (ar > base * 1.15) { const cw = Math.min(Math.round(H * ar), W + 2 * 480); if (cw - W >= 200) { LAY.cw = cw; LAY.ox = (cw - W) / 2; LAY.side = 'lr'; } }
@@ -1843,7 +1847,7 @@ function drawLocalSetup() {
   ctx.fillText('On your turn: Left/Right or A/D aims, Up/Down or W/S sets power (Shift for fine), Q/E changes weapon, Space fires.', W / 2, 440);
   ctx.fillText('On a phone, hold it sideways: drag from your tank to aim or use the big side buttons, then tap FIRE.', W / 2, 460);
   ctx.fillStyle = '#a99d90';
-  ctx.fillText('Arsenal: ' + WEAPONS.length + ' weapons plus Shields, Parachutes and Deflectors. Tap a weapon\'s name, or ? in the shop, for details.', W / 2, 488);
+  ctx.fillText('Arsenal: ' + WEAPONS.length + ' weapons, ' + (ITEMS.length - 1) + ' kinds of armor and parachutes. Tap a weapon\'s name, or ? in the shop, for details.', W / 2, 488);
   ctx.fillText('Earn cash from damage, direct hits, knockouts and wins, then restock in the shop. Hurt tanks fire with less power.', W / 2, 508);
   menuFooter();
 }
@@ -2105,8 +2109,8 @@ function drawPad() {
     button(lx, 76 + (bh + 10), bw, bh, steer ? 'Steer right' : 'Aim right', null, steer ? '' : sty, mine || steer ? 'angR' : null);
     button(lx, 76 + 2 * (bh + 10), bw, bh, 'Power +', null, sty, mine ? 'powUp' : null);
     button(lx, 76 + 3 * (bh + 10), bw, bh, 'Power -', null, sty, mine ? 'powDn' : null);
-    ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; ctx.fillText(w.name, rx + bw / 2, 34);
-    ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText(n < 0 ? 'unlimited' : n + ' left  \u00b7  tap for info', rx + bw / 2, 56);
+    ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; fitText(w.name, rx + bw / 2 - 6, 34, bw - 52, 17, 'bold');
+    ctx.fillStyle = '#a99d90'; fitText(n < 0 ? 'unlimited' : n + ' left  \u00b7  tap for info', rx + bw / 2, 56, bw - 8, 14, '');
     infoBadge(rx + bw - 12, 28); uiButtons.push({ x: rx, y: 6, w: bw, h: 64, act: () => { infoFor = { wi: src.wi | 0 }; } });
     button(rx, 76, bw, 100, 'Prev weapon', mine ? () => cycleWeapon(-1) : null, sty);
     button(rx, 186, bw, 100, 'Next weapon', mine ? () => cycleWeapon(1) : null, sty);

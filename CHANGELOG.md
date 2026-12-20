@@ -4,6 +4,8 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- On phones with a notch or a home bar (recent iPhones, many Androids), the game now stays inside the safe area, so no button sits under the notch.
+- On narrow side pads, the weapon name and ammo line shrink to fit instead of being cut off. The setup screen's arsenal line counts the new armor.
 - **How to play** button on the start screen opens a short panel on the game: how to play on one device or online, controls, weapons, settings, armor and tips, the Ko-fi link and the copyright line. Link previews (WhatsApp, Slack and the like) now show a title, a description and a picture of the game.
 - **Aim help:** a dotted line along the first half of your shot, with wind and gravity. Each player can use it twice per game; then the button greys out until the next game. Online, the host keeps count and only you see your line. Bots never use it.
 - **Pilot Rocket ($200):** after you fire it, hold Aim left or Aim right (Steer left / Steer right on phones, or the arrow keys) to push it sideways for about 2.5 seconds, shown by a fuel bar. Bots fly it too. Online, only the shooter can steer.
