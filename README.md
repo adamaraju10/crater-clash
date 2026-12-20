@@ -10,11 +10,20 @@ An original turn-based tank artillery game for 2 to 8 players. Play on one share
 
 ## Quick start
 
-1. Open the play link.
-2. On the setup screen, tap a seat (or press 1 to 8) to make it a player, a bot or empty You need at least 2 tanks.
-3. Press **START** (Enter).
+The start screen has two choices.
 
-Players take turns. On your turn, aim, set the power, pick a weapon and fire. Every tank's health shows above it and in the strip under the top bar. The last tank standing wins the round, and the player with the most round wins takes the match.
+**Play on this device:** tap a seat (or press 1 to 8) to make it a player, a bot or empty, then press **START**. You need at least 2 tanks. Players take turns on the one screen.
+
+**Play online:** everyone plays on their own phone or laptop.
+
+1. One person taps **Host a game**. The lobby shows a big room code.
+2. They tap **Share invite** (the phone's share sheet) or **Copy link** and send it to everyone.
+3. Everyone else opens the link, or taps **Join a game** and types the code. The host plays seat 1 and each person who joins takes the next seat. The lobby lists everyone with their tank color.
+4. The host picks how many **Bots** fill the empty seats, checks **Settings**, and taps **START**.
+
+The host's browser runs the game, so the host keeps the page open until the match ends. Anyone who joins after the start takes over a bot (or joins at the next round). If someone leaves, a bot takes over their tank. Online play connects browsers directly through the free PeerJS service, so some strict school or office networks may block it.
+
+On every turn you aim, set the power, pick a weapon and fire. Each tank's health bar and number sit just under it, and the strip under the top bar lists everyone's health. The last tank standing wins the round, and the player with the most round wins takes the match.
 
 ## Controls
 
@@ -27,24 +36,15 @@ Players take turns. On your turn, aim, set the power, pick a weapon and fire. Ev
 - **Menu (pause, quit, leave a room, exit full screen):** Esc, or the Menu button at the top left
 - **Sound on or off:** M
 
-**Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +**, **Power -**, **Prev weapon**, **Next weapon**, **FIRE** and **Menu** buttons down both sides. The Menu lets you quit the match, leave an online room or exit full screen. You can also drag from your tank to aim. On Android, the **Full screen** button on the setup screen hides the browser bars. Held upright, the game asks you to turn the phone sideways.
+**Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +** and **Power -** buttons on the left, and **Prev weapon**, **Next weapon** and one big **FIRE** button on the right. You can also drag from your tank to aim. The **Menu** button at the top left lets you quit the match, leave an online room or exit full screen. On Android, the **Full screen** button on the start screen hides the browser bars. Held upright, the game asks you to turn the phone sideways.
 
 **Mouse:** drag from your tank to aim, or use the buttons along the bottom.
 
-**Setup screen keys:** 1 to 8 change seats, S opens settings, R changes the number of rounds, H hosts an online room, J joins one, Enter starts.
-
-## Playing together online
-
-1. One person opens the game and presses **Host online (H)**.
-2. They share the room code, or press **Copy join link** and send the link.
-3. Everyone else opens the link (or presses **Join a room (J)** and types the code). Each person gets their own seat and plays from their own laptop or phone.
-4. The host sets up bots and settings and presses **START**.
-
-The host's browser runs the game, so the host keeps the page open until the match ends. If someone leaves, a bot takes over their tank. If someone joins mid-match, they take over a bot's tank or join at the next round. Online play connects browsers directly through the free PeerJS service, so some strict school or office networks may block it.
+**Keys on the menus:** Enter plays on this device, H hosts, J joins. In the one-device setup, 1 to 8 change seats, S opens settings, R changes the number of rounds and Esc goes back. In the online lobby, B changes the number of bots and Enter starts.
 
 ## Match settings
 
-Press **Settings (S)** on the setup screen. Choices are remembered on each device, and in an online room the host's settings apply to everyone.
+Press **Settings (S)** on the setup screen. Open it from the one-device setup or the online lobby. Choices are remembered on each device, and in an online room the host's settings apply to everyone.
 
 - **Rounds:** 1, 3, 5, 7 or 10 (default 3)
 - **Wind:** off, calm, normal or wild (default Random). Wind shifts a little every turn unless it's off. The top of the screen shows its strength and direction.

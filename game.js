@@ -150,15 +150,43 @@ function loadPeer(cb) {
 function genCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[(Math.random() * a.length) | 0]; return s; }
 function joinLink() { return location.origin + location.pathname + '?room=' + NET.code; }
 
+let menuScreen = 'home', botCount = 2;   // home | local (local is the one-device setup)
+function defaultSlots() { return PL.map((p, i) => ({ kind: i < 2 ? 'human' : i < 4 ? 'bot' : 'off', owner: 'local', name: p.name })); }
 function hostRoom() {
   if (NET.role !== 'local') return;
   loadPeer(() => openHostPeer(0));
+}
+function enterHostLobby() {
+  // online: the host plays seat 1; every other seat waits for someone to join (or for bots at Start)
+  NET.savedSlots = S.slots.map(s => ({ ...s }));
+  S.slots = PL.map((p, i) => ({ kind: i === 0 ? 'human' : 'off', owner: 'local', name: p.name }));
+  S.mode = 'menu'; showSettings = false;
+}
+function humanSeats() { return S.slots.map((s, i) => s.kind === 'human' ? i : -1).filter(i => i >= 0); }
+function cycleBots() { const max = 8 - humanSeats().length; botCount = botCount >= max ? 0 : botCount + 1; sfx.beep(560); }
+function startOnline() {
+  if (NET.role !== 'host') return;
+  // clear old bots, then fill the first empty seats with the chosen number of bots
+  S.slots.forEach(s => { if (s.kind === 'bot') s.kind = 'off'; });
+  let n = Math.min(botCount, 8 - humanSeats().length);
+  for (const s of S.slots) if (n > 0 && s.kind === 'off') { s.kind = 'bot'; s.owner = 'local'; n--; }
+  if (activeSlots().length < 2) { S.slots.forEach(s => { if (s.kind === 'bot') s.kind = 'off'; }); sfx.click(); return; }
+  startMatch();
+}
+function shareInvite() {
+  const url = joinLink();
+  if (navigator.share) { navigator.share({ title: 'Crater Clash', text: 'Join my Crater Clash game! Room ' + NET.code, url }).catch(() => {}); return; }
+  copyLink();
+}
+function copyLink() {
+  try { navigator.clipboard.writeText(joinLink()).then(() => { NET.status = 'Link copied. Paste it to your friends.'; }, () => { NET.status = joinLink(); }); }
+  catch (e) { NET.status = joinLink(); }
 }
 function openHostPeer(tries) {
   const code = genCode();
   NET.status = 'Opening a room...';
   const peer = new window.Peer(ROOM_PREFIX + code);
-  peer.on('open', () => { NET.role = 'host'; NET.peer = peer; NET.code = code; NET.status = 'Room open. Share the code or link.'; sfx.beep(700); });
+  peer.on('open', () => { NET.role = 'host'; NET.peer = peer; NET.code = code; NET.status = ''; enterHostLobby(); sfx.beep(700); });
   peer.on('connection', conn => hostConn(conn));
   peer.on('error', e => {
     if (e && e.type === 'unavailable-id' && tries < 4) { try { peer.destroy(); } catch (x) { /* ignore */ } openHostPeer(tries + 1); return; }
@@ -238,13 +266,12 @@ function askJoin() {
 function leaveOnline(msg) {
   try { if (NET.hostConn) NET.hostConn.close(); } catch (e) { /* ignore */ }
   try { if (NET.peer) NET.peer.destroy(); } catch (e) { /* ignore */ }
-  const wasClient = NET.role === 'client';
+  const wasHost = NET.role === 'host';
   NET.role = 'local'; NET.peer = null; NET.hostConn = null; NET.conns = []; NET.mySlot = -1; NET.code = '';
   NET.status = msg || '';
-  if (wasClient || S.mode !== 'menu') {
-    S.mode = 'menu';
-    S.slots = PL.map((p, i) => ({ kind: i < 2 ? 'human' : i < 4 ? 'bot' : 'off', owner: 'local', name: p.name }));
-  }
+  S.mode = 'menu'; paused = false; showSettings = false; menuScreen = 'home';
+  S.slots = wasHost && NET.savedSlots ? NET.savedSlots : defaultSlots();
+  NET.savedSlots = null;
   for (const s of S.slots) if (s.owner !== 'local') { s.kind = 'bot'; s.owner = 'local'; }
 }
 function clientMsg(d) {
@@ -690,14 +717,22 @@ function onKey(code) {
       else if (code === 'Enter' || code === 'Escape' || code === 'KeyS') showSettings = false;
       return;
     }
+    if (code === 'KeyM') { sfx.toggle(); return; }
+    if (NET.role === 'host') {
+      if (code === 'KeyS') showSettings = true;
+      else if (code === 'KeyB') cycleBots();
+      else if (code === 'Enter' || code === 'Space') startOnline();
+      return;
+    }
+    if (code === 'KeyH') { hostRoom(); return; }
+    if (code === 'KeyJ') { askJoin(); return; }
+    if (menuScreen === 'home') { if (code === 'Enter' || code === 'Space' || code === 'KeyL') menuScreen = 'local'; return; }
+    if (code === 'Escape') { menuScreen = 'home'; return; }
     if (code === 'KeyS') { showSettings = true; return; }
     const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(code);
     if (n >= 0) cycleSlot(n);
     else if (code === 'KeyR') cycleRounds();
     else if (code === 'Enter' || code === 'Space') startMatch();
-    else if (code === 'KeyM') sfx.toggle();
-    else if (code === 'KeyH' && NET.role === 'local') hostRoom();
-    else if (code === 'KeyJ' && NET.role === 'local') askJoin();
   } else if (paused && (S.mode === 'play' || S.mode === 'roundEnd' || S.mode === 'matchEnd')) {
     if (code === 'Escape' || code === 'KeyP' || code === 'Enter' || code === 'Space') paused = false;
     else if (code === 'KeyQ') leaveMatch();
@@ -845,12 +880,15 @@ function drawTank(t, a, icon) {
   ctx.beginPath(); ctx.moveTo(x, y - 13); ctx.lineTo(x + Math.cos(r) * 17, y - 13 - Math.sin(r) * 17); ctx.stroke(); ctx.lineCap = 'butt';
   if (t.shield > 0) { ctx.strokeStyle = 'rgba(140,230,255,' + (0.3 + 0.4 * t.shield / 50) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 8, 20, 0, TAU); ctx.stroke(); }
   if (!t.alive || icon) return;
+  // name above the tank; health bar and number just under it, kept on screen even in a deep crater
   const w = 44, hp = Math.max(0, Math.ceil(t.hp));
-  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x - w / 2 - 1, y - 35, w + 2, 9);
-  ctx.fillStyle = hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f'; ctx.fillRect(x - w / 2, y - 34, w * hp / 100, 7);
   ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
   const s = S.slots[t.i], label = (s ? s.name : '') + (s && s.kind === 'bot' ? ' (bot)' : '');
-  ctx.fillStyle = '#000'; ctx.fillText(label + '  ' + hp, x + 1, y - 40); ctx.fillStyle = PL[t.i].color; ctx.fillText(label + '  ' + hp, x, y - 41);
+  ctx.fillStyle = '#000'; ctx.fillText(label, x + 1, y - 21); ctx.fillStyle = PL[t.i].color; ctx.fillText(label, x, y - 22);
+  const by = Math.min(y + 4, FLOOR - 26);
+  ctx.fillStyle = 'rgba(0,0,0,.75)'; rr(x - w / 2 - 3, by - 1, w + 6, 24, 4); ctx.fill();
+  ctx.fillStyle = hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f'; ctx.fillRect(x - w / 2, by + 2, w * hp / 100, 6);
+  ctx.font = 'bold 12px sans-serif'; ctx.fillText(String(hp), x, by + 20);
 }
 function drawWorld(dt) {
   if (!sky) sky = buildSky();
@@ -876,7 +914,7 @@ function drawWorld(dt) {
   const cur = S.tanks[S.turn];
   if (S.mode === 'play' && S.phase === 'aim' && cur && cur.alive) {
     const bob = Math.sin(performance.now() / 180) * 3;
-    ctx.fillStyle = PL[cur.i].color; ctx.beginPath(); ctx.moveTo(cur.x - 7, cur.y - 68 + bob); ctx.lineTo(cur.x + 7, cur.y - 68 + bob); ctx.lineTo(cur.x, cur.y - 58 + bob); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = PL[cur.i].color; ctx.beginPath(); ctx.moveTo(cur.x - 7, cur.y - 48 + bob); ctx.lineTo(cur.x + 7, cur.y - 48 + bob); ctx.lineTo(cur.x, cur.y - 38 + bob); ctx.closePath(); ctx.fill();
     if (mine) { // aim guide
       const r = aim.ang * Math.PI / 180, L = 20 + aim.pow * 0.7;
       ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5;
@@ -964,6 +1002,14 @@ function drawBar() {
   ctx.fillStyle = '#14110e'; ctx.fillRect(0, FLOOR, W, BAR);
   const mine = myTurnTank(), cur = S.tanks[S.turn];
   const src = mine ? aim : cur || aim;
+  if (LAY.side) {
+    // the big side or bottom buttons are the controls here, so this strip only shows the numbers (no second FIRE)
+    const wpn = WEAPONS[src.wi | 0] || WEAPONS[0], st0 = cur ? myStock(cur.i) : null, n0 = st0 ? st0.ammo[src.wi | 0] : -1;
+    ctx.textAlign = 'center'; ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = '#f3ece2';
+    ctx.fillText('Angle ' + Math.round(src.ang) + '\u00b0     Power ' + Math.round(src.pow) + '     ', W / 2 - 120, FLOOR + 36);
+    ctx.fillStyle = wpn.color; ctx.fillText(wpn.name + (n0 < 0 ? '' : ' (' + n0 + ' left)'), W / 2 + 170, FLOOR + 36);
+    return;
+  }
   const st = cur ? myStock(cur.i) : null;
   const y = FLOOR + 7, h = 44, sty = mine ? '' : 'off';
   button(8, y, 52, h, '<', null, sty, mine ? 'angL' : null);
@@ -1008,63 +1054,126 @@ function drawSettings() {
   ctx.fillText('Keys 1 to 5 step through each row. Moon gravity makes long floaty shots; wrap sends shells out one side and in the other.', W / 2, 575);
 }
 
-function drawMenu() {
+function menuBackdrop() {
   if (!sky) sky = buildSky();
   ctx.drawImage(sky, 0, 0, W, H);
-  ctx.fillStyle = 'rgba(10,8,14,.55)'; ctx.fillRect(0, 0, W, H);
-  bigText('CRATER CLASH', 66, 60, '#ffd34d');
-  ctx.font = '14px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.textAlign = 'center';
-  ctx.fillText('Turn-based tank artillery for 2 to 8 players. Share one screen, or play together online.', W / 2, 98);
-  const client = NET.role === 'client';
+  ctx.fillStyle = 'rgba(10,8,14,.6)'; ctx.fillRect(0, 0, W, H);
+}
+function menuFooter() {
+  if (NET.status) { ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#8fe9ff'; ctx.textAlign = 'center'; ctx.fillText(NET.status, W / 2, 560); }
+  ctx.fillStyle = '#5a524a'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('Crater Clash \u00a9 2026 Nitesh Turaga. All rights reserved. \u00b7 M toggles sound (' + (sfx.muted ? 'off' : 'on') + ')', W / 2, 590);
+  uiButtons.push({ x: W / 2 - 160, y: 578, w: 320, h: 18, act: () => sfx.toggle() });
+}
+function playerRows(y0, you) {
+  // the people in an online room, two columns of four
+  const seats = S.slots.map((s, i) => ({ s, i })).filter(o => o.s.kind === 'human');
+  seats.forEach(({ s, i }, k) => {
+    const x = k < 4 ? 170 : 520, y = y0 + (k % 4) * 44;
+    ctx.fillStyle = '#28222e'; rr(x, y, 300, 36, 8); ctx.fill();
+    ctx.strokeStyle = PL[i].color; ctx.lineWidth = 2; rr(x, y, 300, 36, 8); ctx.stroke();
+    ctx.save(); ctx.translate(x + 26, y + 28); drawTank({ i, x: 0, y: 0, alive: true, hp: 100, shield: 0 }, 50, true); ctx.restore();
+    ctx.textAlign = 'left'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = PL[i].color; ctx.fillText(s.name, x + 52, y + 24);
+    ctx.textAlign = 'right'; ctx.font = '13px sans-serif'; ctx.fillStyle = '#a99d90';
+    ctx.fillText(i === you ? 'you' : i === 0 ? 'host' : 'joined', x + 288, y + 23);
+  });
+  return seats.length;
+}
+function drawHome() {
+  menuBackdrop();
+  bigText('CRATER CLASH', 92, 68, '#ffd34d');
+  ctx.font = '15px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.textAlign = 'center';
+  ctx.fillText('Turn-based tank artillery for 2 to 8 players.', W / 2, 128);
+  button(W / 2 - 230, 160, 460, 90, 'Play on this device', () => { menuScreen = 'local'; }, 'primary');
+  ctx.font = '13px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
+  ctx.fillText('Take turns on one screen, with bots if you like.', W / 2, 272);
+  ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.fillText('Play online', W / 2, 322);
+  ctx.font = '13px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText('Everyone plays on their own phone or laptop.', W / 2, 344);
+  button(W / 2 - 230, 360, 220, 80, 'Host a game', hostRoom, '');
+  if (NET.joinCode) button(W / 2 + 10, 360, 220, 80, 'Join room ' + NET.joinCode, joinRoom, 'primary');
+  else button(W / 2 + 10, 360, 220, 80, 'Join a game', askJoin, '');
+  ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a7f74';
+  ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins.', W / 2, 480);
+  menuFooter();
+}
+function drawLocalSetup() {
+  menuBackdrop();
+  bigText('PLAY ON THIS DEVICE', 52, 40, '#ffd34d');
+  ctx.font = '13px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.textAlign = 'center';
+  ctx.fillText('Tap a seat to switch it between player, bot and off. Players take turns on this screen.', W / 2, 84);
   for (let i = 0; i < 8; i++) {
-    const c = i % 4, row = (i / 4) | 0, x = 45 + c * 222, y = 114 + row * 112, w = 204, h = 100, s = S.slots[i];
+    const c = i % 4, row = (i / 4) | 0, x = 45 + c * 222, y = 100 + row * 112, w = 204, h = 100, s = S.slots[i];
     ctx.fillStyle = s.kind === 'off' ? '#1b1720' : '#28222e'; rr(x, y, w, h, 10); ctx.fill();
-    ctx.strokeStyle = s.kind === 'off' ? '#3a332c' : PL[i].color; ctx.lineWidth = (client && i === NET.mySlot) ? 5 : 3; rr(x, y, w, h, 10); ctx.stroke();
+    ctx.strokeStyle = s.kind === 'off' ? '#3a332c' : PL[i].color; ctx.lineWidth = 3; rr(x, y, w, h, 10); ctx.stroke();
     ctx.globalAlpha = s.kind === 'off' ? 0.3 : 1;
     ctx.save(); ctx.translate(x + 36, y + 62); ctx.scale(1.8, 1.8); drawTank({ i, x: 0, y: 0, alive: true, hp: 100, shield: 0 }, 50, true); ctx.restore();
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left'; ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#f3ece2';
     ctx.fillText((i + 1) + '  ' + s.name, x + 74, y + 34);
     ctx.font = '900 19px Impact, "Arial Black", sans-serif';
-    const online = s.online || (s.owner && s.owner !== 'local');
     ctx.fillStyle = s.kind === 'human' ? PL[i].color : s.kind === 'bot' ? '#a99d90' : '#5a524a';
-    ctx.fillText(s.kind === 'human' ? (online ? 'ONLINE' : 'PLAYER') : s.kind === 'bot' ? 'BOT' : 'OFF', x + 74, y + 62);
-    ctx.font = '11px sans-serif'; ctx.fillStyle = '#8a7f74';
-    ctx.fillText(client ? (i === NET.mySlot ? 'this is you' : '') : online ? 'joined from another device' : 'tap to change', x + 74, y + 84);
-    if (!client && !online) uiButtons.push({ x, y, w, h, act: () => cycleSlot(i) });
+    ctx.fillText(s.kind === 'human' ? 'PLAYER' : s.kind === 'bot' ? 'BOT' : 'OFF', x + 74, y + 62);
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.fillText('tap to change', x + 74, y + 84);
+    uiButtons.push({ x, y, w, h, act: () => cycleSlot(i) });
   }
-  const by = 352;
   ctx.textAlign = 'center'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#8fe9ff';
-  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 '), W / 2, 343);
-  if (client) {
-    ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#f3ece2';
-    ctx.fillText('You are in room ' + NET.code + ' as ' + (S.slots[NET.mySlot] ? S.slots[NET.mySlot].name : '...') + '.', W / 2, by + 20);
-    ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText('Waiting for the host to start the game.', W / 2, by + 46);
-    button(W / 2 - 90, by + 64, 180, 40, 'Leave room', () => leaveOnline(''), '');
-  } else {
-    const ok = activeSlots().length >= 2;
-    button(70, by, 190, 46, 'Settings (S)', () => { showSettings = true; }, '');
-    button(275, by, 190, 46, ok ? 'START (Enter)' : 'Need 2 tanks', startMatch, ok ? 'primary' : 'off');
-    if (NET.role === 'host') {
-      button(480, by, 190, 46, 'Copy join link', () => { try { navigator.clipboard.writeText(joinLink()); NET.status = 'Join link copied.'; } catch (e) { NET.status = joinLink(); } }, '');
-      button(685, by, 190, 46, 'Close room', () => leaveOnline('Room closed.'), '');
-      ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#ffd34d'; ctx.fillText('Room code: ' + NET.code, W / 2, by + 78);
-      ctx.font = '13px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('Friends open ' + joinLink() + ' and join. Each one gets a seat.', W / 2, by + 100);
-    } else {
-      button(480, by, 190, 46, 'Host online (H)', hostRoom, '');
-      if (NET.joinCode) button(685, by, 190, 46, 'Join room ' + NET.joinCode, joinRoom, 'primary');
-      else button(685, by, 190, 46, 'Join a room (J)', askJoin, '');
-    }
-  }
-  if (NET.status) { ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#8fe9ff'; ctx.textAlign = 'center'; ctx.fillText(NET.status, W / 2, by + 124); }
+  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 '), W / 2, 335);
+  const ok = activeSlots().length >= 2, by = 350;
+  button(110, by, 220, 50, 'Back (Esc)', () => { menuScreen = 'home'; }, '');
+  button(370, by, 220, 50, 'Settings (S)', () => { showSettings = true; }, '');
+  button(630, by, 220, 50, ok ? 'START (Enter)' : 'Need 2 tanks', startMatch, ok ? 'primary' : 'off');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#cfc6bb'; ctx.textAlign = 'center';
-  ctx.fillText('On your turn: Left/Right or A/D aims, Up/Down or W/S sets power (Shift for fine), Q/E changes weapon, Space fires.', W / 2, 505);
-  ctx.fillText('On a phone, hold it sideways: drag from your tank to aim or use the big side buttons, then tap FIRE.', W / 2, 523);
+  ctx.fillText('On your turn: Left/Right or A/D aims, Up/Down or W/S sets power (Shift for fine), Q/E changes weapon, Space fires.', W / 2, 440);
+  ctx.fillText('On a phone, hold it sideways: drag from your tank to aim or use the big side buttons, then tap FIRE.', W / 2, 460);
   ctx.fillStyle = '#a99d90';
-  ctx.fillText('Arsenal: ' + WEAPONS.map(w => w.name).join(', ') + ', plus Shields and Parachutes.', W / 2, 547);
-  ctx.fillText('Earn cash each round from damage, knockouts and wins, then restock in the shop. Last tank standing wins the round.', W / 2, 565);
-  ctx.fillStyle = '#5a524a'; ctx.font = '11px sans-serif'; ctx.fillText('Crater Clash \u00a9 2026 Nitesh Turaga. All rights reserved. \u00b7 M toggles sound (' + (sfx.muted ? 'off' : 'on') + ')', W / 2, 590);
-  uiButtons.push({ x: W / 2 - 160, y: 578, w: 320, h: 18, act: () => sfx.toggle() });
+  ctx.fillText('Arsenal: ' + WEAPONS.map(w => w.name).join(', ') + ', plus Shields and Parachutes.', W / 2, 488);
+  ctx.fillText('Earn cash each round from damage, knockouts and wins, then restock in the shop. Last tank standing wins the round.', W / 2, 508);
+  menuFooter();
+}
+function drawHostLobby() {
+  menuBackdrop();
+  bigText('ONLINE ROOM', 50, 36, '#ffd34d');
+  ctx.textAlign = 'center'; ctx.font = '14px sans-serif'; ctx.fillStyle = '#d8cfc4';
+  ctx.fillText('Room code', W / 2, 82);
+  ctx.font = '900 64px Impact, "Arial Black", sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.fillText(NET.code, W / 2, 146);
+  button(W / 2 - 250, 162, 240, 50, navigator.share ? 'Share invite' : 'Copy invite link', shareInvite, 'primary');
+  button(W / 2 + 10, 162, 240, 50, 'Copy link', copyLink, '');
+  const n = humanSeats().length;
+  ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.textAlign = 'center';
+  ctx.fillText(n === 1 ? 'Waiting for players to join...' : n + ' players in the room', W / 2, 238);
+  playerRows(250, 0);
+  const free = 8 - n, bots = Math.min(botCount, free), total = n + bots, ok = total >= 2;
+  const by = 438;
+  button(60, by, 200, 50, 'Bots: ' + bots + ' (B)', cycleBots, '');
+  button(280, by, 200, 50, 'Settings (S)', () => { showSettings = true; }, '');
+  button(500, by, 200, 50, ok ? 'START (Enter)' : 'Need 2 tanks', startOnline, ok ? 'primary' : 'off');
+  button(720, by, 180, 50, 'Close room', () => leaveOnline('Room closed.'), '');
+  ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
+  ctx.fillText('Bots fill empty seats when you start. Anyone who joins after the start takes over a bot (or joins next round).', W / 2, 510);
+  ctx.fillStyle = '#8fe9ff';
+  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 '), W / 2, 532);
+  menuFooter();
+}
+function drawClientLobby() {
+  menuBackdrop();
+  bigText('ONLINE ROOM ' + NET.code, 56, 40, '#ffd34d');
+  const me = S.slots[NET.mySlot];
+  ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = me ? PL[NET.mySlot].color : '#f3ece2';
+  ctx.fillText(me ? 'You are ' + me.name + '.' : 'Joining...', W / 2, 98);
+  ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText('Waiting for the host to start the game.', W / 2, 124);
+  playerRows(150, NET.mySlot);
+  button(W / 2 - 110, 350, 220, 50, 'Leave room', () => leaveOnline(''), '');
+  ctx.font = '12px sans-serif'; ctx.fillStyle = '#cfc6bb'; ctx.textAlign = 'center';
+  ctx.fillText('Hold your phone sideways. On your turn: aim, set power, pick a weapon and tap FIRE.', W / 2, 440);
+  ctx.fillStyle = '#8fe9ff';
+  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 '), W / 2, 466);
+  menuFooter();
+}
+function drawMenu() {
+  if (NET.role === 'client') drawClientLobby();
+  else if (NET.role === 'host') drawHostLobby();
+  else if (menuScreen === 'local') drawLocalSetup();
+  else drawHome();
 }
 
 function standings(y) {
@@ -1123,7 +1232,7 @@ function drawPad() {
   const sty = mine ? '' : 'off', who = cur && S.slots[cur.i];
   ctx.fillStyle = '#14110e';
   if (LAY.side === 'lr') {
-    const pw = LAY.ox, bw = pw - 20, lx = -pw + 10, rx = W + 10, bh = 106;
+    const pw = LAY.ox, bw = pw - 20, lx = -pw + 10, rx = W + 10, bh = 120;
     ctx.fillRect(-pw, 0, pw, H); ctx.fillRect(W, 0, pw, H);
     ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#f3ece2';
     ctx.fillText('Angle ' + Math.round(src.ang) + '\u00b0', lx + bw / 2, 34); ctx.fillText('Power ' + Math.round(src.pow), lx + bw / 2, 58);
@@ -1131,7 +1240,6 @@ function drawPad() {
     button(lx, 76 + (bh + 10), bw, bh, 'Aim right', null, sty, mine ? 'angR' : null);
     button(lx, 76 + 2 * (bh + 10), bw, bh, 'Power +', null, sty, mine ? 'powUp' : null);
     button(lx, 76 + 3 * (bh + 10), bw, bh, 'Power -', null, sty, mine ? 'powDn' : null);
-    button(lx, 76 + 4 * (bh + 10), bw, 600 - 86 - 4 * (bh + 10), 'Menu', () => { paused = true; }, '');
     ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; ctx.fillText(w.name, rx + bw / 2, 34);
     ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText(n < 0 ? 'unlimited' : n + ' left', rx + bw / 2, 56);
     button(rx, 76, bw, 100, 'Prev weapon', mine ? () => cycleWeapon(-1) : null, sty);
@@ -1228,5 +1336,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
+  hostRoom, joinRoom, startOnline, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();

@@ -4,6 +4,11 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- New start screen with two choices: Play on this device, or Play online (Host a game, Join a game).
+- Online lobby for the host: a big room code, a Share invite button (the phone's share sheet, or copy the link), and a live list of who has joined with their tank colors. Joiners see the same list while they wait.
+- Online seats are handled automatically: the host plays seat 1 and each person who joins takes the next seat, so no extra seats are played on the host's device. A Bots option fills empty seats when the host starts, and anyone joining after the start takes over a bot.
+- Each tank's health bar and number now sit under the tank, with its name above.
+- Sideways phones have one FIRE button and one Menu button; the strip at the bottom of the battlefield shows angle, power and weapon instead of a second set of buttons.
 - Added Cloudflare Web Analytics to count visits (no cookies). It loads after the game, so it never slows it down.
 - Removed player renaming, which was briefly added after 1.0. Seats use their standard names again, and hosting or joining a room no longer asks for a name.
 - A Menu button is always on screen during a match (top left, and on the left side on sideways phones). It opens a menu to resume, quit to setup (or leave an online room), and exit full screen. Esc opens it on a keyboard.
