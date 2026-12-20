@@ -4,6 +4,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- Added a `worker/` folder with a small Cloudflare Worker that will hand out relay logins, so players on strict networks can join online rooms. The game doesn't use it yet.
 - New start screen with two choices: Play on this device, or Play online (Host a game, Join a game).
 - Online lobby for the host: a big room code, a Share invite button (the phone's share sheet, or copy the link), and a live list of who has joined with their tank colors. Joiners see the same list while they wait.
 - Online seats are handled automatically: the host plays seat 1 and each person who joins takes the next seat, so no extra seats are played on the host's device. A Bots option fills empty seats when the host starts, and anyone joining after the start takes over a bot.
