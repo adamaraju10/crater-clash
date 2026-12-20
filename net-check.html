@@ -27,6 +27,19 @@ const load = (f, src) => new Promise(r => { f.onload = r; f.src = src; });
     a.setBots(1); a.startOnline(); await sleep(3000);
     log('host mode', a.mode, '| joiner mode', b.mode, 'tanks', b.S.tanks.length);
     log(b.mode === 'play' ? 'PASS' : 'FAIL: joiner did not see the match');
+    // raw check of the room Worker's reconnect support
+    const url = 'wss://crater-clash.nitesh-turaga.workers.dev/room/';
+    const code = 'T' + Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[^A-Z0-9]/g, 'X');
+    const sock = p => new Promise(r => { const w = new WebSocket(url + p); w.got = []; w.onmessage = e => w.got.push(String(e.data)); w.onopen = () => r(w); w.onerror = () => r(w); });
+    const h = await sock(code + '?host=1&key=k1'); await sleep(800);
+    const p = await sock(code); await sleep(800);
+    log('worker: host got', JSON.stringify(h.got), '| player got', JSON.stringify(p.got));
+    h.close(); await sleep(1200);
+    log('worker: player after host drop', JSON.stringify(p.got.slice(-1)));
+    const h2 = await sock(code + '?host=1&key=k1'); await sleep(1000);
+    log('worker: host back', JSON.stringify(h2.got), '| player', JSON.stringify(p.got.slice(-1)));
+    h2.send('bye'); await sleep(800); log('worker: player after bye', JSON.stringify(p.got.slice(-1)));
+    log(h2.got[1] && h2.got[1][0] === '=' && p.got.includes('!away') ? 'WORKER RECONNECT PASS' : 'WORKER RECONNECT FAIL');
   } catch (e) { log('ERROR', e && e.message); }
 })();
 </script></body></html>
