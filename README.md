@@ -63,6 +63,7 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 - **Gravity:** moon, normal or heavy (default Random)
 - **Hills:** flat, rolling or mountains (default Random)
 - **Screen edges:** bounce, open or wrap (default **Bounce**, so shells rebound off the side walls and the ceiling, which are drawn in yellow and grey). Open lets shells fly off the screen. Wrap sends them out one side and back in the other. In Open and Wrap, a shell that flies above the screen shows as a marker on the top edge with an arrow (up or coming down) and how high it is.
+- **Bots:** Easy, Normal or Hard (default Normal). Easy and Normal bots miss like people, misread the wind and don't always pick the best weapon; Hard bots aim close to perfectly.
 
 **Random** lets the game pick a new choice every round. The round banner and the top bar show what it picked. **Randomize all** sets every setting to Random, and **Defaults** goes back to the starting setup.
 

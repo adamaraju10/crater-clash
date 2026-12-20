@@ -4,6 +4,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- **Bot levels:** a new Bots row in Settings picks Easy, Normal or Hard (Normal by default, remembered on each device; online, the host's choice applies). Easy and Normal bots miss like people do: their first shots are well off and improve over a few turns, they misjudge the wind, they don't always pick the best weapon, they steer Pilot Rockets less and buy fewer nukes. Hard bots aim as before. In test games, a simulated new player won about 4 rounds in 5 against Easy bots, about half against Normal, and rarely against Hard.
 - On the big side buttons, the weapon info ? moved from the top-right corner, where a phone's rounded screen corner could cut it off, to the inner side of the weapon name, and it's bigger. The whole weapon name area opens the details.
 - On phones with a notch or a home bar (recent iPhones, many Androids), the game now stays inside the safe area, so no button sits under the notch.
 - On narrow side pads, the weapon name and ammo line shrink to fit instead of being cut off. The setup screen's arsenal line counts the new armor.

@@ -216,7 +216,7 @@ const sfx = (() => {
 const S = {
   mode: 'menu', // menu | play | roundEnd | shop | matchEnd
   slots: PL.map((p, i) => ({ kind: i < 2 ? 'human' : i < 4 ? 'bot' : 'off', owner: 'local', name: p.name })),
-  rounds: 3, round: 0, wind: 0, turn: 0, turnNo: 0, phase: 'aim',
+  rounds: 3, botLevel: 'normal', round: 0, wind: 0, turn: 0, turnNo: 0, phase: 'aim',
   settings: { wind: 'random', gravity: 'random', hills: 'random', edges: 'bounce' },
   cur: { wind: 'normal', gravity: 'normal', hills: 'rolling', edges: 'open' }, g: GRAV.normal,
   surf: new Float32Array(W), terrV: 0,
@@ -225,15 +225,24 @@ const S = {
   nextId: 1, waitT: 0, endT: 0, bot: null,
 };
 let paused = false, showSettings = false;
+const BOT_LEVELS = ['easy', 'normal', 'hard'];
+// How bots aim: first-shot error in degrees, how much it shrinks per shot at the same target, the smallest it gets,
+// how badly they read the wind, how often they pick the best weapon, and whether they steer Pilot Rockets.
+const BOT_SKILL = {
+  easy: { err: 11, learn: 1.4, min: 5, wind: 0.9, pick: 0.35, steer: 0 },
+  normal: { err: 9, learn: 1.4, min: 3.3, wind: 0.55, pick: 0.6, steer: 0.5 },
+  hard: { err: 3.2, learn: 0.9, min: 0.4, wind: 0, pick: 1, steer: 1 },
+};
 function loadSettings() {
   try {
     const d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (!d) return;
     for (const k of Object.keys(OPTS)) if (d.settings && (d.settings[k] === 'random' || OPTS[k].includes(d.settings[k]))) S.settings[k] = d.settings[k];
     if ([1, 3, 5, 7, 10].includes(d.rounds)) S.rounds = d.rounds;
+    if (BOT_LEVELS.includes(d.botLevel)) S.botLevel = d.botLevel;
   } catch (e) { /* storage unavailable */ }
 }
-function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ settings: S.settings, rounds: S.rounds })); } catch (e) { /* ignore */ } }
+function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ settings: S.settings, rounds: S.rounds, botLevel: S.botLevel })); } catch (e) { /* ignore */ } }
 function resolveSettings() {
   for (const k of Object.keys(OPTS)) { const v = S.settings[k]; S.cur[k] = v === 'random' ? OPTS[k][(Math.random() * OPTS[k].length) | 0] : v; }
   S.g = GRAV[S.cur.gravity];
@@ -495,7 +504,7 @@ function packState(withSurf) {
     slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
     tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, dflash: t.dflash > 0 ? 1 : 0 })),
     stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
-    helpTurn: S.helpTurn, sudden: !!S.sudden, trade: S.trade, tradeNote: S.tradeNote,
+    helpTurn: S.helpTurn, botLevel: S.botLevel, sudden: !!S.sudden, trade: S.trade, tradeNote: S.tradeNote,
     proj: S.proj.map(p => p.w.kind === 'guided' ? { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind, f: Math.round(p.fuel * 10) / 10, o: p.owner ? p.owner.i : -1 } : { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind }),
     booms: S.booms.map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), r: b.r, t: r1(b.t * 10) / 10, dur: b.dur, nuke: b.nuke, color: b.color, kill: b.kill, ring: b.ring, swirl: b.swirl, quake: b.quake })),
     flames: S.flames.map(f => ({ id: f.id, x0: f.x0 | 0, x1: f.x1 | 0, t: r1(f.t) })),
@@ -512,7 +521,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -725,8 +734,8 @@ function botShop(slot) {
     else if (!st.plates && st.cash >= 150 && Math.random() < 0.2) pick = 'plate';
     else if (!st.coats && st.cash >= 90 && Math.random() < 0.12) pick = 'coat';
     else if (!st.rebounds && st.cash >= 200 && Math.random() < 0.12) pick = 'rebound';
-    else if (st.cash >= 500 && Math.random() < 0.3) pick = 'doom';
-    else if (st.cash >= 250 && Math.random() < 0.35) pick = 'big';
+    else if (st.cash >= 500 && Math.random() < 0.3 * (S.botLevel === 'easy' ? 0.2 : S.botLevel === 'normal' ? 0.5 : 1)) pick = 'doom';
+    else if (st.cash >= 250 && Math.random() < 0.35 * (S.botLevel === 'easy' ? 0.3 : S.botLevel === 'normal' ? 0.6 : 1)) pick = 'big';
     else { const opts = SHOP.filter(o => o.price <= st.cash && o.type === 'w' && o.id !== 'mound' && o.id !== 'dig'); if (opts.length) pick = opts[(Math.random() * opts.length) | 0].id; }
     if (!pick) break;
     const it = SHOP.find(x => x.id === pick);
@@ -892,7 +901,8 @@ function fire(t) {
 function steerFor(p) {
   const o = p.owner; if (!o) return 0;
   if (S.slots[o.i] && S.slots[o.i].kind === 'bot') {   // bots steer toward the nearest enemy below them
-    if (p.vy < 0) return 0;
+    const sk = BOT_SKILL[S.botLevel] || BOT_SKILL.normal;
+    if (p.vy < 0 || p.fuel > PILOT_FUEL * sk.steer) return 0;   // easier bots steer for less of the fuel
     let best = null, bd = 1e9; for (const t of S.tanks) if (t.alive && t !== o) { const d = Math.abs(t.x - p.x); if (d < bd) { bd = d; best = t; } }
     return !best || bd < 12 ? 0 : Math.sign(best.x - p.x);
   }
@@ -1036,6 +1046,11 @@ function simLand(t, angDeg, pow) {
   return null;
 }
 function planBot(t) {
+  const sk = BOT_SKILL[S.botLevel] || BOT_SKILL.normal;
+  const realWind = S.wind; S.wind = realWind * (1 + rand(-sk.wind, sk.wind)) + rand(-sk.wind, sk.wind) * 4;   // easier bots misjudge the wind
+  try { return planBotWith(t, sk); } finally { S.wind = realWind; }
+}
+function planBotWith(t, sk) {
   const st = S.stock[t.i];
   const enemies = S.tanks.filter(o => o.alive && o !== t);
   let target = enemies[0], bs = 1e9;
@@ -1063,8 +1078,12 @@ function planBot(t) {
     const sc = v - w.price / 6 + rand(0, 8);
     if (sc > wScore) { wScore = sc; wBest = wi; }
   });
+  if (Math.random() > sk.pick) {   // easier bots often grab something else they have
+    const have = WEAPONS.map((w, wi) => wi).filter(wi => hasAmmo(st.ammo[wi]) && !['mound', 'dig'].includes(WEAPONS[wi].kind));
+    const wi = have[(Math.random() * have.length) | 0]; if (wi !== undefined) wBest = wi;
+  }
   const shots = t.mem[target.i] || 0; t.mem[target.i] = shots + 1;
-  const err = Math.max(0.4, 3.2 - shots * 0.9);
+  const err = Math.max(sk.min, sk.err - shots * sk.learn);
   return { ang: clamp(best.ang + rand(-err, err), 0, 180), pow: clamp(best.pow + rand(-err, err) * 1.3, 5, cap), wi: wBest, t: 0, a0: t.ang, p0: t.pow };
 }
 
@@ -1337,6 +1356,7 @@ function onKey(code) {
     if (showSettings) {
       const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
       if (k === 0) cycleRounds(); else if (k > 0) cycleSetting(Object.keys(OPTS)[k - 1]);
+      else if (code === 'Digit6') { S.botLevel = BOT_LEVELS[(BOT_LEVELS.indexOf(S.botLevel) + 1) % 3]; saveSettings(); sfx.beep(600); }
       else if (code === 'KeyR') randomizeAll();
       else if (code === 'KeyD') resetDefaults();
       else if (code === 'Enter' || code === 'Escape' || code === 'KeyS') showSettings = false;
@@ -1402,7 +1422,7 @@ function cycleRounds() { S.rounds = ROUND_OPTS[(ROUND_OPTS.indexOf(S.rounds) + 1
 function setSetting(k, v) { S.settings[k] = v; saveSettings(); sfx.beep(560); }
 function cycleSetting(k) { const all = ['random'].concat(OPTS[k]); setSetting(k, all[(all.indexOf(S.settings[k]) + 1) % all.length]); }
 function randomizeAll() { for (const k of Object.keys(OPTS)) S.settings[k] = 'random'; saveSettings(); sfx.beep(700); }
-function resetDefaults() { S.settings = { wind: 'random', gravity: 'random', hills: 'random', edges: 'bounce' }; S.rounds = 3; saveSettings(); sfx.beep(520); }
+function resetDefaults() { S.settings = { wind: 'random', gravity: 'random', hills: 'random', edges: 'bounce' }; S.rounds = 3; S.botLevel = 'normal'; saveSettings(); sfx.beep(520); }
 
 // pointer: buttons, hold-to-repeat bar buttons, and drag-to-aim
 function toLogical(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * LAY.cw - LAY.ox, y: (e.clientY - r.top) / r.height * LAY.ch }; }
@@ -1754,9 +1774,10 @@ function drawSettings() {
   ctx.font = '13px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.textAlign = 'center';
   ctx.fillText('Shells bounce off the walls unless you change Screen edges. Random picks a new one every round. Choices are remembered here.', W / 2, 92);
   const rows = [['Rounds', ROUND_OPTS.map(String), String(S.rounds), v => { S.rounds = +v; saveSettings(); sfx.beep(600); }]]
-    .concat(Object.keys(OPTS).map(k => [SET_LABEL[k], ['random'].concat(OPTS[k]), S.settings[k], v => setSetting(k, v)]));
+    .concat(Object.keys(OPTS).map(k => [SET_LABEL[k], ['random'].concat(OPTS[k]), S.settings[k], v => setSetting(k, v)]))
+    .concat([['Bots', BOT_LEVELS, S.botLevel, v => { S.botLevel = v; saveSettings(); sfx.beep(600); }]]);
   rows.forEach(([label, opts, cur, set], r) => {
-    const y = 116 + r * 70;
+    const y = 110 + r * 62;
     ctx.textAlign = 'left'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = '#f3ece2';
     ctx.fillText((r + 1) + '  ' + label, 40, y + 29);
     opts.forEach((o, k) => {
@@ -1768,7 +1789,7 @@ function drawSettings() {
   button(W / 2 - 105, 500, 210, 48, 'Defaults (D)', resetDefaults, '');
   button(W / 2 + 135, 500, 210, 48, 'Done (Enter)', () => { showSettings = false; }, 'primary');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
-  ctx.fillText('Keys 1 to 5 step through each row. Moon gravity makes long floaty shots; wrap sends shells out one side and in the other.', W / 2, 575);
+  ctx.fillText('Keys 1 to 6 step through each row. Moon gravity makes long floaty shots; wrap sends shells out one side and in the other.', W / 2, 575);
 }
 
 function menuBackdrop() {
@@ -1838,7 +1859,7 @@ function drawLocalSetup() {
     uiButtons.push({ x, y, w, h, act: () => cycleSlot(i) });
   }
   ctx.textAlign = 'center'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#8fe9ff';
-  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 '), W / 2, 335);
+  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 ') + ' \u00b7 bots: ' + S.botLevel, W / 2, 335);
   const ok = activeSlots().length >= 2, by = 350;
   button(110, by, 220, 50, 'Back (Esc)', () => { menuScreen = 'home'; }, '');
   button(370, by, 220, 50, 'Settings (S)', () => { showSettings = true; }, '');
@@ -1872,7 +1893,7 @@ function drawHostLobby() {
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
   ctx.fillText('Bots fill empty seats when you start. Anyone who joins after the start takes over a bot (or joins next round).', W / 2, 510);
   ctx.fillStyle = '#8fe9ff';
-  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 '), W / 2, 532);
+  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 ') + ' \u00b7 bots: ' + S.botLevel, W / 2, 532);
   menuFooter();
 }
 function drawClientLobby() {
@@ -1887,7 +1908,7 @@ function drawClientLobby() {
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#cfc6bb'; ctx.textAlign = 'center';
   ctx.fillText('Hold your phone sideways. On your turn: aim, set power, pick a weapon and tap FIRE. Tap the weapon name for details.', W / 2, 440);
   ctx.fillStyle = '#8fe9ff';
-  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 '), W / 2, 466);
+  ctx.fillText(S.rounds + ' round' + (S.rounds > 1 ? 's' : '') + ' \u00b7 ' + Object.keys(OPTS).map(k => SET_LABEL[k].toLowerCase() + ': ' + S.settings[k]).join(' \u00b7 ') + ' \u00b7 bots: ' + S.botLevel, W / 2, 466);
   menuFooter();
 }
 function drawMenu() {
@@ -2299,5 +2320,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
+  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, BOT_SKILL, botPlan: (t, level) => { const o = S.botLevel; S.botLevel = level; try { return planBot(t); } finally { S.botLevel = o; } }, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();
