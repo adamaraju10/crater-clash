@@ -1991,9 +1991,10 @@ function drawShop() {
 
 // ---- weapon details
 let infoFor = null;   // { wi } for a weapon or { id } for a shop item
-function infoBadge(x, y) {
-  ctx.fillStyle = '#3d5a66'; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#e9fbff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', x, y + 5);
+function infoBadge(x, y, r) {
+  r = r || 9;
+  ctx.fillStyle = '#3d5a66'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#e9fbff'; ctx.font = 'bold ' + Math.round(r * 1.45) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', x, y + r * 0.55);
 }
 function drawInfo() {
   if (!infoFor) return;
@@ -2109,9 +2110,9 @@ function drawPad() {
     button(lx, 76 + (bh + 10), bw, bh, steer ? 'Steer right' : 'Aim right', null, steer ? '' : sty, mine || steer ? 'angR' : null);
     button(lx, 76 + 2 * (bh + 10), bw, bh, 'Power +', null, sty, mine ? 'powUp' : null);
     button(lx, 76 + 3 * (bh + 10), bw, bh, 'Power -', null, sty, mine ? 'powDn' : null);
-    ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; fitText(w.name, rx + bw / 2 - 6, 34, bw - 52, 17, 'bold');
-    ctx.fillStyle = '#a99d90'; fitText(n < 0 ? 'unlimited' : n + ' left  \u00b7  tap for info', rx + bw / 2, 56, bw - 8, 14, '');
-    infoBadge(rx + bw - 12, 28); uiButtons.push({ x: rx, y: 6, w: bw, h: 64, act: () => { infoFor = { wi: src.wi | 0 }; } });
+    ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; fitText(w.name, rx + 42 + (bw - 46) / 2, 34, bw - 52, 17, 'bold');
+    ctx.fillStyle = '#a99d90'; fitText(n < 0 ? 'unlimited' : n + ' left', rx + 42 + (bw - 46) / 2, 58, bw - 52, 14, '');
+    infoBadge(rx + 22, 40, 15); uiButtons.push({ x: rx, y: 6, w: bw, h: 64, act: () => { infoFor = { wi: src.wi | 0 }; } });
     button(rx, 76, bw, 100, 'Prev weapon', mine ? () => cycleWeapon(-1) : null, sty);
     button(rx, 186, bw, 100, 'Next weapon', mine ? () => cycleWeapon(1) : null, sty);
     if (mine && S.slots[cur.i].kind === 'human') { helpButton(rx, 296, bw, 60); button(rx, 366, bw, 224, 'FIRE', doFire, 'primary'); }

@@ -4,6 +4,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- On the big side buttons, the weapon info ? moved from the top-right corner, where a phone's rounded screen corner could cut it off, to the inner side of the weapon name, and it's bigger. The whole weapon name area opens the details.
 - On phones with a notch or a home bar (recent iPhones, many Androids), the game now stays inside the safe area, so no button sits under the notch.
 - On narrow side pads, the weapon name and ammo line shrink to fit instead of being cut off. The setup screen's arsenal line counts the new armor.
 - **How to play** button on the start screen opens a short panel on the game: how to play on one device or online, controls, weapons, settings, armor and tips, the Ko-fi link and the copyright line. Link previews (WhatsApp, Slack and the like) now show a title, a description and a picture of the game.
