@@ -265,6 +265,7 @@ function askJoin() {
 }
 function leaveOnline(msg) {
   try { if (NET.hostConn) NET.hostConn.close(); } catch (e) { /* ignore */ }
+  for (const c of NET.conns.slice()) { try { c.close(); } catch (e) { /* ignore */ } }
   try { if (NET.peer) NET.peer.destroy(); } catch (e) { /* ignore */ }
   const wasHost = NET.role === 'host';
   NET.role = 'local'; NET.peer = null; NET.hostConn = null; NET.conns = []; NET.mySlot = -1; NET.code = '';
