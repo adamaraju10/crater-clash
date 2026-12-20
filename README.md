@@ -1,23 +1,43 @@
-# Junkyard Rumble
+# Crater Clash
 
-An original top-down car-combat arena game for 2 to 4 players on one keyboard, with bots to fill empty seats.
-Plain HTML, JavaScript and canvas: no frameworks, no build step, no downloaded assets.
+An original turn-based tank artillery game for 2 to 8 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can fill any seat.
 
-Play it by opening `index.html`, or on GitHub Pages.
+Plain HTML, JavaScript and canvas: no build step and no downloaded art or sound. Online play loads the small PeerJS library only when you host or join a room.
 
-## Controls
+## Playing together online
 
-| Car | Drive | Fire | Mine |
-|---|---|---|---|
-| 1 Rustbucket | W A S D | F | G |
-| 2 Bluebolt | Arrow keys | . | / |
-| 3 Mustard | I J K L | U | O |
-| 4 Pickle | Numpad 8 4 5 6 | Numpad 0 | Numpad Enter |
+1. One person opens the game and presses **Host online room**.
+2. Everyone else opens the join link (or presses **Join with a code** and types the room code).
+3. Each person who joins gets a seat. The host presses **Start**.
 
-On a phone or tablet, player 1 gets an on-screen stick plus Fire and Mine buttons.
+The host's browser runs the game, so the host keeps the page open. If someone leaves, a bot takes over their tank. Online play connects browsers directly through the free PeerJS service, so some strict school or office networks may block it.
 
-On the setup screen, click a card (or press 1 to 4) to switch each car between player, bot and off. R changes the rounds to win, Enter starts. Esc or P pauses, M toggles sound.
+## Controls (on your turn)
 
-## How to play
+- **Aim:** Left/Right or A/D (hold Shift for fine moves)
+- **Power:** Up/Down or W/S
+- **Weapon:** Q/E or Tab
+- **Fire:** Space
+- **Phone or mouse:** drag from your tank to aim, use the buttons along the bottom, tap FIRE
 
-The last car running wins the round. Grab pickups: green = repair, yellow = ammo, red = more mines. Ramming hurts the car you hit, and oil slicks make you slide. After 75 seconds a scrap storm wears everyone down.
+On the setup screen, click a seat (or press 1 to 8) to make it a player, a bot or empty. R changes the number of rounds.
+
+## Arsenal (the same for every tank)
+
+| Weapon | What it does |
+|---|---|
+| Light Shell | Unlimited basic shot |
+| Heavy Shell | A bigger, harder hit |
+| Mini Nuke | Wide blast |
+| Big Nuke | Huge blast |
+| Doomsday Shell | The big one |
+| Cluster Bomb | Splits into 6 at the top of its arc |
+| Bouncer | Bounces 3 times, then blows |
+| Roller | Rolls downhill into dips |
+| Fire Bomb | Sets the ground on fire |
+| Dirt Mound | Piles up a hill of dirt |
+| Dirt Digger | Scoops out a big hole |
+| Shield | Soaks up 50 damage in the next round |
+| Parachute | No damage from one fall |
+
+Everyone earns cash each round from damage dealt, knockouts and round wins, then restocks in the shop. Stock carries over between rounds. Wind changes every turn.
