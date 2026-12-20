@@ -1,64 +1,88 @@
 # Crater Clash
 
-An original turn-based tank artillery game for 2 to 8 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can fill any seat.
+An original turn-based tank artillery game for 2 to 8 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can take any seat.
 
 **Play:** https://nturaga.github.io/crater-clash/
 
 **Code:** https://github.com/nturaga/crater-clash
 
-Plain HTML, JavaScript and canvas: no build step and no downloaded art or sound. Online play loads the small PeerJS library only when you host or join a room.
+## Quick start
+
+1. Open the play link.
+2. On the setup screen, tap a seat (or press 1 to 8) to make it a player, a bot or empty. You need at least 2 tanks.
+3. Press **START** (Enter).
+
+Players take turns. On your turn, aim, set the power, pick a weapon and fire. The last tank standing wins the round, and the player with the most round wins takes the match.
+
+## Controls
+
+**Keyboard (on your turn)**
+
+- **Aim:** Left/Right or A/D (hold Shift for small moves)
+- **Power:** Up/Down or W/S
+- **Change weapon:** Q/E or Tab
+- **Fire:** Space
+- **Pause (local games):** Esc or P
+- **Sound on or off:** M
+
+**Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +**, **Power -**, **Prev weapon**, **Next weapon** and **FIRE** buttons down both sides. You can also drag from your tank to aim. On Android, the **Full screen** button on the setup screen hides the browser bars. Held upright, the game asks you to turn the phone sideways.
+
+**Mouse:** drag from your tank to aim, or use the buttons along the bottom.
+
+**Setup screen keys:** 1 to 8 change seats, S opens settings, R changes the number of rounds, H hosts an online room, J joins one, Enter starts.
 
 ## Playing together online
 
-1. One person opens https://nturaga.github.io/crater-clash/ and presses **Host online room**.
-2. Everyone else opens the join link (or presses **Join with a code** and types the room code).
-3. Each person who joins gets a seat. The host presses **Start**.
+1. One person opens the game and presses **Host online (H)**, then picks a name.
+2. They share the room code, or press **Copy join link** and send the link.
+3. Everyone else opens the link (or presses **Join a room (J)** and types the code), then picks a name. Each person gets their own seat and plays from their own laptop or phone.
+4. The host sets up bots and settings and presses **START**.
 
-The host's browser runs the game, so the host keeps the page open. If someone leaves, a bot takes over their tank. Online play connects browsers directly through the free PeerJS service, so some strict school or office networks may block it.
-
-## Controls (on your turn)
-
-- **Aim:** Left/Right or A/D (hold Shift for fine moves)
-- **Power:** Up/Down or W/S
-- **Weapon:** Q/E or Tab
-- **Fire:** Space
-- **Phone or mouse:** drag from your tank to aim, use the buttons along the bottom, tap FIRE
-
-On the setup screen, click a seat (or press 1 to 8) to make it a player, a bot or empty. H hosts an online room and J joins one.
+The host's browser runs the game, so the host keeps the page open until the match ends. If someone leaves, a bot takes over their tank. If someone joins mid-match, they take over a bot's tank or join at the next round. Online play connects browsers directly through the free PeerJS service, so some strict school or office networks may block it.
 
 ## Match settings
 
-Press **Settings (S)** on the setup screen. Shells bounce off the side walls unless you change Screen edges. Each setting can be fixed or left on **Random**, which picks a new one every round (the round banner and the top bar show what it picked). **Randomize all** puts every setting on Random, and **Defaults** goes back to the starting setup. Choices are remembered on that device, and the host's choices apply to everyone in an online room.
+Press **Settings (S)** on the setup screen. Choices are remembered on each device, and in an online room the host's settings apply to everyone.
 
-- **Rounds:** 1, 3, 5, 7 or 10
-- **Wind:** off, calm, normal or wild
-- **Gravity:** moon, normal or heavy
-- **Hills:** flat, rolling or mountains
-- **Screen edges:** bounce (the default: shells rebound off the side walls), open (shells fly off), or wrap (out one side, in the other)
+- **Rounds:** 1, 3, 5, 7 or 10 (default 3)
+- **Wind:** off, calm, normal or wild (default Random). Wind shifts a little every turn unless it's off. The top of the screen shows its strength and direction.
+- **Gravity:** moon, normal or heavy (default Random)
+- **Hills:** flat, rolling or mountains (default Random)
+- **Screen edges:** bounce, open or wrap (default **Bounce**, so shells rebound off the side walls, which are drawn in yellow and grey). Open lets shells fly off the screen. Wrap sends them out one side and back in the other.
 
-## Phones
-
-Hold the phone sideways. The game fills the screen and puts big Aim, Power, Weapon and FIRE buttons down both sides; you can also drag from your tank to aim. On Android, the Full screen button on the setup screen hides the browser bars.
+**Random** lets the game pick a new choice every round. The round banner and the top bar show what it picked. **Randomize all** sets every setting to Random, and **Defaults** goes back to the starting setup.
 
 ## Arsenal (the same for every tank)
 
-| Weapon | What it does |
-|---|---|
-| Light Shell | Unlimited basic shot |
-| Heavy Shell | A bigger, harder hit |
-| Mini Nuke | Wide blast |
-| Big Nuke | Huge blast |
-| Doomsday Shell | The big one |
-| Cluster Bomb | Splits into 6 at the top of its arc |
-| Bouncer | Bounces 3 times, then blows |
-| Roller | Rolls downhill into dips |
-| Fire Bomb | Sets the ground on fire |
-| Dirt Mound | Piles up a hill of dirt |
-| Dirt Digger | Scoops out a big hole |
-| Shield | Soaks up 50 damage in the next round |
-| Parachute | No damage from one fall |
+| Weapon | What it does | Shop price | You start with |
+|---|---|---|---|
+| Light Shell | Basic shot | free | unlimited |
+| Heavy Shell | A bigger, harder hit | $40 | 3 |
+| Mini Nuke | Wide blast | $120 | 1 |
+| Big Nuke | Huge blast | $250 | 0 |
+| Doomsday Shell | The big one | $500 | 0 |
+| Cluster Bomb | Splits into 6 at the top of its arc | $100 | 1 |
+| Bouncer | Bounces 3 times, then blows | $60 | 0 |
+| Roller | Rolls downhill into dips | $60 | 0 |
+| Fire Bomb | Sets the ground on fire | $90 | 0 |
+| Dirt Mound | Piles up a hill of dirt | $40 | 1 |
+| Dirt Digger | Scoops out a big hole | $40 | 1 |
+| Shield | Soaks up 50 damage, switches on at the start of the next round | $120 | 0 |
+| Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
 
-Everyone earns cash each round from damage dealt, knockouts and round wins, then restocks in the shop. Stock carries over between rounds. Wind shifts a little every turn, unless it's set to off.
+## Cash and the shop
+
+After each round, every tank earns cash: $50 for taking part, $1 per point of damage dealt (up to $250), $100 per knockout and $150 for winning the round. Between rounds each player shops on their own device (or in turn on a shared screen). Tap an item to buy one; on a keyboard, arrows pick, Space buys and Enter finishes. Anything you don't use carries over to later rounds. Bots shop for themselves.
+
+## Tips
+
+- Tanks fall when the ground under them is blown away. A long fall hurts unless you have a parachute.
+- With Bounce on, a shot that misses can come back off the wall, toward you as well as your enemies.
+- Ramp up with Heavy Shells and save the nukes for when tanks are bunched together.
+
+## Built with
+
+Plain modern JavaScript, HTML5 canvas and Web Audio: no frameworks, no build step and no downloaded art or sound. Online rooms use WebRTC through the PeerJS library, which loads only when you host or join.
 
 ## License
 

@@ -1036,10 +1036,10 @@ function drawMenu() {
   if (NET.status) { ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#8fe9ff'; ctx.textAlign = 'center'; ctx.fillText(NET.status, W / 2, by + 124); }
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#cfc6bb'; ctx.textAlign = 'center';
   ctx.fillText('On your turn: Left/Right or A/D aims, Up/Down or W/S sets power (Shift for fine), Q/E changes weapon, Space fires.', W / 2, 505);
-  ctx.fillText('On a phone or with a mouse: drag from your tank to aim, or use the big buttons, and press FIRE.', W / 2, 523);
+  ctx.fillText('On a phone, hold it sideways: drag from your tank to aim or use the big side buttons, then tap FIRE.', W / 2, 523);
   ctx.fillStyle = '#a99d90';
   ctx.fillText('Arsenal: ' + WEAPONS.map(w => w.name).join(', ') + ', plus Shields and Parachutes.', W / 2, 547);
-  ctx.fillText('Earn cash each round from damage, knockouts and wins, then restock in the shop.', W / 2, 565);
+  ctx.fillText('Earn cash each round from damage, knockouts and wins, then restock in the shop. Last tank standing wins the round.', W / 2, 565);
   ctx.fillStyle = '#5a524a'; ctx.font = '11px sans-serif'; ctx.fillText('Crater Clash \u00a9 2026 Nitesh Turaga. All rights reserved. \u00b7 M toggles sound (' + (sfx.muted ? 'off' : 'on') + ')', W / 2, 590);
   uiButtons.push({ x: W / 2 - 160, y: 578, w: 320, h: 18, act: () => sfx.toggle() });
 }
