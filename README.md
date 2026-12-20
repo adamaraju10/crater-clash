@@ -86,6 +86,10 @@ After each round, every tank earns cash: $50 for taking part, $1 per point of da
 
 Plain modern JavaScript, HTML5 canvas and Web Audio: no frameworks, no build step and no downloaded art or sound. Online rooms use WebRTC through the PeerJS library, which loads only when you host or join.
 
+## Privacy
+
+The page uses Cloudflare Web Analytics to count visits. It's privacy-friendly: it sets no cookies and doesn't track players across sites. The game itself collects nothing; names and settings stay on each device.
+
 ## License
 
 Copyright (c) 2026 Nitesh Turaga. All rights reserved.

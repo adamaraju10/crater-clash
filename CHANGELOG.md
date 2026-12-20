@@ -4,6 +4,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- Added Cloudflare Web Analytics to count visits (no cookies). It loads after the game, so it never slows it down.
 - Rename players: tap Rename on a seat on the setup screen. In an online room, each player can rename themselves in the lobby before the game starts, and everyone sees the new name. Names are up to 12 letters or numbers and are remembered on each device.
 - Names and room codes are typed in an on-page box that works well on phones.
 - A Menu button is always on screen during a match (top left, and on the left side on sideways phones). It opens a menu to resume, quit to setup (or leave an online room), and exit full screen. Esc opens it on a keyboard.
