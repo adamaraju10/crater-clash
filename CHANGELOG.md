@@ -4,6 +4,8 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- Up to 10 players, on one device or online, with two new tanks (Sand and Slate). The health strip uses two rows when there are more than 6 tanks.
+- New shop item, the Deflector: a force field that bends enemy shells away so they land off to the side. It wears out after 3 shells, and Big Nukes and Doomsday Shells partly punch through.
 - Player names are back, done simply: type your name once on the start screen before hosting or joining. Everyone sees it in the lobby, above your tank and in the health strip. No renaming mid-game.
 - Slow motion: when a shell is about to land near a tank, or a nuke comes down, the game slows for a moment with cinema bars so everyone feels it coming. Every device sees it at the same time.
 - Four more new weapons: Vortex, Storm Rod, Quake and Time Bomb.

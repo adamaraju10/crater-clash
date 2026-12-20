@@ -2,7 +2,7 @@
 
 **Version 1.0** (see [CHANGELOG.md](CHANGELOG.md))
 
-An original turn-based tank artillery game for 2 to 8 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can take any seat.
+An original turn-based tank artillery game for 2 to 10 players. Play on one shared screen, or online with friends on their own laptops and phones. Bots can take any seat.
 
 **Play:** https://nturaga.github.io/crater-clash/
 
@@ -12,7 +12,7 @@ An original turn-based tank artillery game for 2 to 8 players. Play on one share
 
 The start screen has two choices.
 
-**Play on this device:** tap a seat (or press 1 to 8) to make it a player, a bot or empty, then press **START**. You need at least 2 tanks. Players take turns on the one screen.
+**Play on this device:** tap a seat (or press 1 to 9, and 0 for the tenth) to make it a player, a bot or empty, then press **START**. You need at least 2 tanks. Players take turns on the one screen.
 
 **Play online:** everyone plays on their own phone or laptop.
 
@@ -44,7 +44,7 @@ On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't 
 
 **Mouse:** drag from your tank to aim, or use the buttons along the bottom.
 
-**Keys on the menus:** Enter plays on this device, H hosts, J joins. In the one-device setup, 1 to 8 change seats, S opens settings, R changes the number of rounds and Esc goes back. In the online lobby, B changes the number of bots and Enter starts.
+**Keys on the menus:** Enter plays on this device, H hosts, J joins. In the one-device setup, 1 to 9 and 0 change seats, S opens settings, R changes the number of rounds and Esc goes back. In the online lobby, B changes the number of bots and Enter starts.
 
 ## Match settings
 
@@ -85,6 +85,7 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Time Bomb | Lands, or sticks to a tank it hits, and goes off before the next player aims | $120 | 0 |
 | Shield | Soaks up 50 damage, switches on at the start of the next round | $120 | 0 |
 | Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
+| Deflector | A force field from the next round that pushes enemy shells away so they land off to the side; wears out after 3, and Big Nukes and Doomsday Shells partly punch through | $180 | 0 |
 
 ## Cash and the shop
 

@@ -48,7 +48,7 @@ function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x 
 
 // ------------------------------------------------------------------ players and arsenal
 const PL = [['Ember', '#ff5a3c'], ['Cobalt', '#3f8ee8'], ['Sunny', '#f2c230'], ['Moss', '#4cc36b'],
-  ['Violet', '#a874f0'], ['Tangerine', '#ff9a3c'], ['Frost', '#4fd8d2'], ['Bubblegum', '#f06bb0']].map(([name, color]) => ({ name, color }));
+  ['Violet', '#a874f0'], ['Tangerine', '#ff9a3c'], ['Frost', '#4fd8d2'], ['Bubblegum', '#f06bb0'], ['Sand', '#d8b48a'], ['Slate', '#8794a8']].map(([name, color]) => ({ name, color }));
 
 // start = ammo in the starting kit (-1 means unlimited). Stock carries over between rounds.
 const WEAPONS = [
@@ -79,9 +79,12 @@ const CLUSTER_CHILD = { id: 'bomblet', name: 'Bomblet', kind: 'blast', r: 20, dm
 const STRIKE_CHILD = { id: 'strikeShell', name: 'Strike Shell', kind: 'blast', r: 30, dmg: 40, color: '#ff3b3b' };
 const SHOP_COLS = 7;
 const ITEMS = [{ id: 'shield', name: 'Shield', price: 120, desc: 'Soaks up 50 damage next round' },
-               { id: 'chute', name: 'Parachute', price: 60, desc: 'No damage from one fall' }];
+               { id: 'chute', name: 'Parachute', price: 60, desc: 'No damage from one fall' },
+               { id: 'deflect', name: 'Deflector', price: 180, desc: 'Field that bends shells away, 3 times' }];
 INFO.shield = ['A force field that switches on at the start of the next round and soaks up the first 50 damage.', 'Blocks 50 damage'];
 INFO.chute = ['Opens by itself when your tank falls, so the fall does no damage. One use each.', 'Stops one fall'];
+INFO.deflect = ['A force field that switches on at the start of the next round and pushes incoming enemy shells away, so they land off to the side. It weakens with each shell and wears out after 3. Big Nukes and Doomsday Shells are only partly turned aside.', 'Turns away 3 shells'];
+const DEFLECT_R = 80;
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
 // a hurt tank can't fire as hard: full health keeps 100 power, almost dead tops out at 40
 const maxPow = t => t ? clamp(Math.round(40 + 60 * Math.max(0, t.hp) / 100), 40, 100) : 100;
@@ -213,12 +216,12 @@ function enterHostLobby() {
   S.mode = 'menu'; showSettings = false;
 }
 function humanSeats() { return S.slots.map((s, i) => s.kind === 'human' ? i : -1).filter(i => i >= 0); }
-function cycleBots() { const max = 8 - humanSeats().length; botCount = botCount >= max ? 0 : botCount + 1; sfx.beep(560); }
+function cycleBots() { const max = PL.length - humanSeats().length; botCount = botCount >= max ? 0 : botCount + 1; sfx.beep(560); }
 function startOnline() {
   if (NET.role !== 'host') return;
   // clear old bots, then fill the first empty seats with the chosen number of bots
   S.slots.forEach(s => { if (s.kind === 'bot') s.kind = 'off'; });
-  let n = Math.min(botCount, 8 - humanSeats().length);
+  let n = Math.min(botCount, PL.length - humanSeats().length);
   for (const s of S.slots) if (n > 0 && s.kind === 'off') { s.kind = 'bot'; s.owner = 'local'; n--; }
   if (activeSlots().length < 2) { S.slots.forEach(s => { if (s.kind === 'bot') s.kind = 'off'; }); sfx.click(); return; }
   startMatch();
@@ -298,7 +301,7 @@ function hostConn(conn) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello' && conn.slot < 0) {
       // a player coming back after a dropped connection gets their old seat if a bot is minding it
-      const back = fin(d.slot) && d.slot >= 0 && d.slot < 8 && S.slots[d.slot | 0] && S.slots[d.slot | 0].kind !== 'human' ? d.slot | 0 : -1;
+      const back = fin(d.slot) && d.slot >= 0 && d.slot < PL.length && S.slots[d.slot | 0] && S.slots[d.slot | 0].kind !== 'human' ? d.slot | 0 : -1;
       const i = back >= 0 ? back : freeSlotFor();
       if (i < 0) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); return; }
       conn.slot = i;
@@ -398,8 +401,8 @@ function packState(withSurf) {
   return {
     mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase,
     slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
-    tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen })),
-    stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, wins: st.wins, kills: st.kills, earn: st.earn })),
+    tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, dflash: t.dflash > 0 ? 1 : 0 })),
+    stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
     proj: S.proj.map(p => ({ id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind })),
     booms: S.booms.map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), r: b.r, t: r1(b.t * 10) / 10, dur: b.dur, nuke: b.nuke, color: b.color, kill: b.kill, ring: b.ring, swirl: b.swirl, quake: b.quake })),
     flames: S.flames.map(f => ({ id: f.id, x0: f.x0 | 0, x1: f.x1 | 0, t: r1(f.t) })),
@@ -474,7 +477,7 @@ function addDirt(cx, cy, r) {
 }
 
 // ------------------------------------------------------------------ match flow (host)
-function newStock() { return { cash: 0, ammo: WEAPONS.map(w => w.start), shields: 0, chutes: 0, wins: 0, kills: 0, dmg: 0, earn: 0 }; }
+function newStock() { return { cash: 0, ammo: WEAPONS.map(w => w.start), shields: 0, chutes: 0, deflects: 0, wins: 0, kills: 0, dmg: 0, earn: 0 }; }
 function activeSlots() { return S.slots.map((s, i) => s.kind !== 'off' ? i : -1).filter(i => i >= 0); }
 function startMatch() {
   if (activeSlots().length < 2) { sfx.click(); return; }
@@ -491,11 +494,11 @@ function startRound() {
   const n = act.length;
   S.tanks = act.map((i, k) => {
     if (!S.stock[i]) S.stock[i] = newStock();
-    const x = Math.round((k + 0.5) / n * W + rand(-0.22, 0.22) * W / n);
+    const x = Math.round((k + 0.5) / n * W + rand(-1, 1) * (n > 6 ? 0.12 : 0.22) * W / n);
     let m = 0; for (let d = -12; d <= 12; d++) m += S.surf[clamp(x + d, 0, W - 1)]; m /= 25;
     for (let d = -12; d <= 12; d++) S.surf[clamp(x + d, 0, W - 1)] = m;
-    const st = S.stock[i]; let shield = 0; if (st.shields > 0) { st.shields--; shield = 50; }
-    return { i, x, y: m, hp: 100, ang: x < W / 2 ? 60 : 120, pow: 55, wi: 0, alive: true, shield, chuteOpen: false, falling: false, fallV: 0, fallFrom: 0, rdmg: 0, rkills: 0, rbonus: 0, burn: 0, mem: {} };
+    const st = S.stock[i]; let shield = 0, deflect = 0; if (st.shields > 0) { st.shields--; shield = 50; } if (st.deflects > 0) { st.deflects--; deflect = 3; }
+    return { i, x, y: m, hp: 100, ang: x < W / 2 ? 60 : 120, pow: 55, wi: 0, alive: true, shield, deflect, chuteOpen: false, falling: false, fallV: 0, fallFrom: 0, rdmg: 0, rkills: 0, rbonus: 0, burn: 0, mem: {} };
   });
   S.tanks.sort((a, b) => a.i - b.i);
   S.terrV++;
@@ -558,6 +561,7 @@ function buy(slot, id) {
   st.cash -= it.price;
   if (it.type === 'w') st.ammo[it.wi] = Math.min(99, st.ammo[it.wi] + 1);
   else if (it.id === 'shield') st.shields = Math.min(9, st.shields + 1);
+  else if (it.id === 'deflect') st.deflects = Math.min(9, (st.deflects || 0) + 1);
   else st.chutes = Math.min(9, st.chutes + 1);
   return true;
 }
@@ -572,6 +576,7 @@ function botShop(slot) {
     let pick = null;
     if (st.chutes < 1 && st.cash >= 60 && Math.random() < 0.5) pick = 'chute';
     else if (st.shields < 1 && st.cash >= 120 && Math.random() < 0.35) pick = 'shield';
+    else if (!st.deflects && st.cash >= 180 && Math.random() < 0.25) pick = 'deflect';
     else if (st.cash >= 500 && Math.random() < 0.3) pick = 'doom';
     else if (st.cash >= 250 && Math.random() < 0.35) pick = 'big';
     else { const opts = SHOP.filter(o => o.price <= st.cash && o.type === 'w' && o.id !== 'mound' && o.id !== 'dig'); if (opts.length) pick = opts[(Math.random() * opts.length) | 0].id; }
@@ -579,7 +584,7 @@ function botShop(slot) {
     const it = SHOP.find(x => x.id === pick);
     if (it.price > st.cash) continue;
     st.cash -= it.price;
-    if (it.type === 'w') st.ammo[it.wi]++; else if (it.id === 'shield') st.shields++; else st.chutes++;
+    if (it.type === 'w') st.ammo[it.wi]++; else if (it.id === 'shield') st.shields++; else if (it.id === 'deflect') st.deflects = (st.deflects || 0) + 1; else st.chutes++;
   }
 }
 
@@ -746,6 +751,16 @@ function stepProj(p, dt) {
     for (const t of S.tanks) if (t.alive && t !== p.owner) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < bd) { bd = d; best = t; } }
     if (best) { const want = clamp((best.x - p.x) * 2.5, -320, 320); p.vx += (want - p.vx) * Math.min(1, 3 * dt); }
   }
+  for (const t of S.tanks) {   // Deflector field
+    if (!t.alive || t === p.owner) continue;
+    const dx = p.x - t.x, dy = p.y - (t.y - 8), d = Math.hypot(dx, dy);
+    if (d > DEFLECT_R || d < 1) continue;
+    p.defl = p.defl || [];
+    const caught = p.defl.includes(t.i);
+    if (!caught) { if (!(t.deflect > 0)) continue; t.deflect--; p.defl.push(t.i); t.dflash = 0.5; addText(t.x, t.y - 46, t.deflect ? 'deflected' : 'deflector worn out', '#c9a8ff'); }
+    const f = 2600 * (1 - d / DEFLECT_R) * (p.w.id === 'big' || p.w.id === 'doom' ? 0.35 : 1);
+    p.vx += dx / d * f * dt; p.vy += dy / d * f * dt;
+  }
   p.vx += S.wind * WINDK * dt; p.vy += S.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
   if (S.cur.edges === 'bounce' && p.y < TOP && p.vy < 0) { p.y = 2 * TOP - p.y; p.vy = -p.vy * 0.85; }   // the ceiling is a wall too
   if ((p.x < 0 || p.x >= W) && edgeWrapBounce(p)) { /* kept in play */ }
@@ -861,6 +876,7 @@ function planBot(t) {
 // ------------------------------------------------------------------ host simulation step
 function update(dt) {
   S.flash = Math.max(0, S.flash - dt * 1.4);
+  for (const t of S.tanks) if (t.dflash > 0) t.dflash -= dt;
   for (const b of S.bolts) b.t -= dt;
   S.bolts = S.bolts.filter(b => b.t > 0);
   for (const b of S.booms) b.t += dt;
@@ -920,7 +936,7 @@ let shopSel = 0, held = null, dragging = false, isTouch = false;
 function isMine(slot) { return NET.role === 'client' ? slot === NET.mySlot : S.slots[slot] && S.slots[slot].kind === 'human' && S.slots[slot].owner === 'local'; }
 function myTurnTank() { const t = S.tanks[S.turn]; return S.mode === 'play' && S.phase === 'aim' && t && t.alive && isMine(t.i) && !(paused && NET.role === 'local') ? t : null; }
 function myShopSlot() { if (S.mode !== 'shop') return -1; if (NET.role === 'client') return S.shopPending.includes(NET.mySlot) ? NET.mySlot : -1; const s = S.shopPending.find(i => isMine(i)); return s === undefined ? -1 : s; }
-function myStock(slot) { return S.stock[slot] || { ammo: WEAPONS.map(w => w.start), cash: 0, shields: 0, chutes: 0 }; }
+function myStock(slot) { return S.stock[slot] || { ammo: WEAPONS.map(w => w.start), cash: 0, shields: 0, chutes: 0, deflects: 0 }; }
 function cycleWeapon(dir) {
   const t = myTurnTank(); if (!t) return;
   const st = myStock(t.i);
@@ -1003,7 +1019,7 @@ function onKey(code) {
     if (menuScreen === 'home') { if (code === 'Enter' || code === 'Space' || code === 'KeyL') menuScreen = 'local'; return; }
     if (code === 'Escape') { menuScreen = 'home'; return; }
     if (code === 'KeyS') { showSettings = true; return; }
-    const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(code);
+    const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'].indexOf(code);
     if (n >= 0) cycleSlot(n);
     else if (code === 'KeyR') cycleRounds();
     else if (code === 'Enter' || code === 'Space') startMatch();
@@ -1154,6 +1170,11 @@ function drawTank(t, a, icon) {
   const r = a * Math.PI / 180;
   ctx.strokeStyle = t.alive ? '#d8d8d8' : '#444'; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x, y - 13); ctx.lineTo(x + Math.cos(r) * 17, y - 13 - Math.sin(r) * 17); ctx.stroke(); ctx.lineCap = 'butt';
+  if (t.deflect > 0 || t.dflash > 0) {
+    const k = t.dflash > 0 ? 1 : 0.25 + 0.12 * t.deflect, wob = Math.sin(performance.now() / 300) * 3;
+    ctx.strokeStyle = 'rgba(190,150,255,' + k + ')'; ctx.lineWidth = t.dflash > 0 ? 3 : 1.5; ctx.setLineDash([5, 7]);
+    ctx.beginPath(); ctx.arc(x, y - 8, (icon ? 26 : DEFLECT_R) + wob, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  }
   if (t.shield > 0) { ctx.strokeStyle = 'rgba(140,230,255,' + (0.3 + 0.4 * t.shield / 50) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 8, 20, 0, TAU); ctx.stroke(); }
   if (!t.alive || icon) return;
   // name above the tank; health bar and number just under it, kept on screen even in a deep crater
@@ -1230,7 +1251,7 @@ function drawWorld(dt) {
     if (py >= TOP) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, TAU); ctx.fill(); }
     else if (!(p.delay > 0)) {   // above the screen: a marker on the top edge follows it, with how high it is
       const up = Math.round(TOP - py), mx = clamp(px, 14, W - 14), fall = p.vy > 0;
-      const my = TOP + 26;   // just below the health strip
+      const my = TOP + (S.tanks.length > 6 ? 46 : 26);   // just below the health strip
       ctx.fillStyle = 'rgba(0,0,0,.65)'; rr(mx - 22, my, 44, 34, 6); ctx.fill();
       ctx.strokeStyle = col; ctx.lineWidth = 1.5; rr(mx - 22, my, 44, 34, 6); ctx.stroke();
       ctx.fillStyle = col; ctx.beginPath();
@@ -1303,16 +1324,16 @@ function drawHUD() {
   }
   // everyone's health, always visible
   if (S.tanks.length) {
-    const n = S.tanks.length, cw = Math.min(150, (W - 16) / n), x0 = W / 2 - cw * n / 2;
-    ctx.fillStyle = 'rgba(10,8,14,.6)'; ctx.fillRect(x0 - 4, TOP, cw * n + 8, 22);
+    const n = S.tanks.length, rows = n > 6 ? 2 : 1, per = Math.ceil(n / rows), cw = Math.min(150, (W - 16) / per), x0 = W / 2 - cw * per / 2;
+    ctx.fillStyle = 'rgba(10,8,14,.6)'; ctx.fillRect(x0 - 4, TOP, cw * per + 8, 20 * rows + 2);
     S.tanks.forEach((t, k) => {
-      const x = x0 + k * cw, hp = Math.max(0, Math.ceil(t.hp)), s = S.slots[t.i];
-      ctx.fillStyle = PL[t.i].color; ctx.beginPath(); ctx.arc(x + 8, TOP + 11, 5, 0, TAU); ctx.fill();
+      const x = x0 + (k % per) * cw, yy = TOP + 20 * ((k / per) | 0), hp = Math.max(0, Math.ceil(t.hp)), s = S.slots[t.i];
+      ctx.fillStyle = PL[t.i].color; ctx.beginPath(); ctx.arc(x + 8, yy + 10, 5, 0, TAU); ctx.fill();
       ctx.textAlign = 'left'; ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = t.alive ? '#f3ece2' : '#6b6258';
       let name = s ? s.name : ''; while (name.length > 3 && ctx.measureText(name).width > cw - 52) name = name.slice(0, -1);
-      ctx.fillText(name, x + 17, TOP + 15);
+      ctx.fillText(name, x + 17, yy + 14);
       ctx.textAlign = 'right'; ctx.fillStyle = !t.alive ? '#6b6258' : hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f';
-      ctx.fillText(t.alive ? String(hp) : 'out', x + cw - 6, TOP + 15);
+      ctx.fillText(t.alive ? String(hp) : 'out', x + cw - 6, yy + 14);
     });
   }
   // wind
@@ -1398,12 +1419,12 @@ function menuFooter() {
   uiButtons.push({ x: W / 2 - 160, y: 578, w: 320, h: 18, act: () => sfx.toggle() });
 }
 function playerRows(y0, you) {
-  // the people in an online room, two columns of four
+  // the people in an online room: one column of up to four, otherwise two columns of five
   const seats = S.slots.map((s, i) => ({ s, i })).filter(o => o.s.kind === 'human');
   seats.forEach(({ s, i }, k) => {
-    const x = seats.length <= 4 ? W / 2 - 150 : (k < 4 ? 170 : 520), y = y0 + (k % 4) * 44;
-    ctx.fillStyle = '#28222e'; rr(x, y, 300, 36, 8); ctx.fill();
-    ctx.strokeStyle = PL[i].color; ctx.lineWidth = 2; rr(x, y, 300, 36, 8); ctx.stroke();
+    const x = seats.length <= 4 ? W / 2 - 150 : (k < 5 ? 170 : 520), y = y0 + (seats.length <= 4 ? k * 44 : (k % 5) * 36);
+    ctx.fillStyle = '#28222e'; rr(x, y, 300, 32, 8); ctx.fill();
+    ctx.strokeStyle = PL[i].color; ctx.lineWidth = 2; rr(x, y, 300, 32, 8); ctx.stroke();
     ctx.save(); ctx.translate(x + 26, y + 28); drawTank({ i, x: 0, y: 0, alive: true, hp: 100, shield: 0 }, 50, true); ctx.restore();
     ctx.textAlign = 'left'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = PL[i].color; ctx.fillText(s.name, x + 52, y + 24);
     ctx.textAlign = 'right'; ctx.font = '13px sans-serif'; ctx.fillStyle = '#a99d90';
@@ -1415,7 +1436,7 @@ function drawHome() {
   menuBackdrop();
   bigText('CRATER CLASH', 92, 68, '#ffd34d');
   ctx.font = '15px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.textAlign = 'center';
-  ctx.fillText('Turn-based tank artillery for 2 to 8 players.', W / 2, 128);
+  ctx.fillText('Turn-based tank artillery for 2 to 10 players.', W / 2, 128);
   button(W / 2 - 230, 160, 460, 90, 'Play on this device', () => { menuScreen = 'local'; }, 'primary');
   ctx.font = '13px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
   ctx.fillText('Take turns on one screen, with bots if you like.', W / 2, 272);
@@ -1435,8 +1456,8 @@ function drawLocalSetup() {
   bigText('PLAY ON THIS DEVICE', 52, 40, '#ffd34d');
   ctx.font = '13px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.textAlign = 'center';
   ctx.fillText('Tap a seat to switch it between player, bot and off. Players take turns on this screen.', W / 2, 84);
-  for (let i = 0; i < 8; i++) {
-    const c = i % 4, row = (i / 4) | 0, x = 45 + c * 222, y = 100 + row * 112, w = 204, h = 100, s = S.slots[i];
+  for (let i = 0; i < PL.length; i++) {
+    const c = i % 5, row = (i / 5) | 0, x = 26 + c * 184, y = 100 + row * 112, w = 172, h = 100, s = S.slots[i];
     ctx.fillStyle = s.kind === 'off' ? '#1b1720' : '#28222e'; rr(x, y, w, h, 10); ctx.fill();
     ctx.strokeStyle = s.kind === 'off' ? '#3a332c' : PL[i].color; ctx.lineWidth = 3; rr(x, y, w, h, 10); ctx.stroke();
     ctx.globalAlpha = s.kind === 'off' ? 0.3 : 1;
@@ -1476,7 +1497,7 @@ function drawHostLobby() {
   ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.textAlign = 'center';
   ctx.fillText(n === 1 ? 'Waiting for players to join...' : n + ' players in the room', W / 2, 242);
   playerRows(254, 0);
-  const free = 8 - n, bots = Math.min(botCount, free), total = n + bots, ok = total >= 2;
+  const free = PL.length - n, bots = Math.min(botCount, free), total = n + bots, ok = total >= 2;
   const by = 438;
   button(60, by, 200, 50, 'Bots: ' + bots + ' (B)', cycleBots, '');
   button(280, by, 200, 50, 'Settings (S)', () => { showSettings = true; }, '');
@@ -1554,7 +1575,7 @@ function drawShop() {
   ctx.fillText('Tap an item to buy one, or its ? for details. Keyboard: arrows pick, Space buys, I shows details, Enter is done.', 30, 74);
   SHOP.forEach((it, k) => {
     const c = k % SHOP_COLS, row = (k / SHOP_COLS) | 0, x = 22 + c * 131, y = 84 + row * 84, w = 124, h = 78;
-    const owned = it.type === 'w' ? st.ammo[it.wi] : it.id === 'shield' ? st.shields : st.chutes, afford = st.cash >= it.price;
+    const owned = it.type === 'w' ? st.ammo[it.wi] : it.id === 'shield' ? st.shields : it.id === 'deflect' ? (st.deflects || 0) : st.chutes, afford = st.cash >= it.price;
     ctx.fillStyle = afford ? '#2c2531' : '#1d1920'; rr(x, y, w, h, 10); ctx.fill();
     ctx.strokeStyle = k === shopSel && !isTouch ? '#ffd34d' : '#463c4c'; ctx.lineWidth = k === shopSel && !isTouch ? 3 : 2; rr(x, y, w, h, 10); ctx.stroke();
     const col = it.type === 'w' ? WEAPONS[it.wi].color : '#8fe9ff';
@@ -1570,7 +1591,7 @@ function drawShop() {
   });
   button(W / 2 - 110, 430, 220, 48, 'Done shopping (Enter)', doDone, 'primary');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
-  ctx.fillText('Light Shells are always unlimited. Shields switch on at the start of the next round; parachutes open by themselves when you fall.', W / 2, 505);
+  ctx.fillText('Light Shells are always unlimited. Shields and Deflectors switch on at the start of the next round; parachutes open by themselves.', W / 2, 505);
 }
 
 // ---- weapon details
@@ -1593,7 +1614,7 @@ function drawInfo() {
   wrapLines(inf[0], pw - 60, 4).forEach((ln, j) => ctx.fillText(ln, px + 30, py + 100 + j * 25));
   ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#ffd34d'; ctx.fillText(inf[1], px + 30, py + 212);
   const me = S.mode === 'shop' ? myShopSlot() : (myTurnTank() || {}).i, st = me >= 0 && S.stock[me];
-  const price = it ? '$' + it.price : 'free', have = !st ? '' : w ? (st.ammo[infoFor.wi] < 0 ? 'unlimited' : st.ammo[infoFor.wi] + '') : (infoFor.id === 'shield' ? st.shields : st.chutes) + '';
+  const price = it ? '$' + it.price : 'free', have = !st ? '' : w ? (st.ammo[infoFor.wi] < 0 ? 'unlimited' : st.ammo[infoFor.wi] + '') : (infoFor.id === 'shield' ? st.shields : infoFor.id === 'deflect' ? (st.deflects || 0) : st.chutes) + '';
   ctx.fillStyle = '#7dffa0'; ctx.fillText('Price: ' + price + (have ? '      You have: ' + have : ''), px + 30, py + 242);
   button(W / 2 - 90, py + ph - 66, 180, 48, 'Close', () => { infoFor = null; }, 'primary');
   uiButtons.push({ x: -LAY.ox, y: 0, w: LAY.cw, h: LAY.ch, act: () => { infoFor = null; } });

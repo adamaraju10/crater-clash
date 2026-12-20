@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Crater Clash two-player check</title>
+<style>body{margin:0;background:#000;color:#eee;font:13px monospace}iframe{width:640px;height:300px;border:1px solid #444}#log{white-space:pre-wrap}</style></head>
+<body><iframe id="a"></iframe><iframe id="b"></iframe><div id="log">starting...</div>
+<script>
+// Temporary page: two copies of the game, each typing a name in its real name box, host and join.
+const log = (...a) => { document.getElementById('log').textContent += '\n' + a.join(' '); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const A = document.getElementById('a'), B = document.getElementById('b');
+const load = (f, src) => new Promise(r => { f.onload = r; f.src = src; });
+const typeName = (f, n) => { const box = f.contentDocument.querySelector('input'); box.value = n; box.dispatchEvent(new Event('input')); return !!box; };
+(async () => {
+  try {
+    await load(A, 'index.html?t=' + Date.now()); await sleep(400);
+    const a = A.contentWindow.CC;
+    log('name box found:', typeName(A, 'Nitesh'), '| visible:', A.contentDocument.querySelector('input').style.display);
+    a.hostRoom(); for (let i = 0; i < 50 && !a.NET.code; i++) await sleep(200);
+    log('host code', a.NET.code);
+    await load(B, 'index.html?room=' + a.NET.code + '&t=' + Date.now()); await sleep(400);
+    const b = B.contentWindow.CC; typeName(B, 'Priya'); b.joinRoom();
+    for (let i = 0; i < 50 && b.NET.mySlot < 0; i++) await sleep(200);
+    log('joined seat', b.NET.mySlot, '| host sees', a.S.slots.filter(s => s.kind === 'human').map(s => s.name).join(', '), '| joiner sees', b.S.slots.filter(s => s.kind === 'human').map(s => s.name).join(', '));
+    a.setBots(1); a.startOnline(); await sleep(2500);
+    log('host', a.mode, '| joiner', b.mode, 'tanks', b.S.tanks.length, 'names on tanks', b.S.tanks.map(t => b.S.slots[t.i].name).join(', '));
+    log(b.mode === 'play' && b.S.slots[0].name === 'Nitesh' && a.S.slots[1].name === 'Priya' ? 'PASS' : 'FAIL');
+  } catch (e) { log('ERROR', e && e.message); }
+})();
+</script></body></html>

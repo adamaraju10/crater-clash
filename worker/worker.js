@@ -2,13 +2,13 @@
 // Copyright (c) 2026 Nitesh Turaga. All rights reserved.
 //
 // Every room code gets its own small Durable Object. The host's page runs the
-// game; this only passes messages between the host and up to 7 players.
+// game; this only passes messages between the host and up to 9 players.
 // It runs on the Workers Free plan: if a daily free limit is ever reached,
 // rooms stop working until the next day. Nothing here can charge money.
 //
 // Messages (plain text, kept short to save traffic):
 //   room -> anyone : "!ok" joined, "!taken" code in use, "!none" no such room,
-//                    "!full" 8 already in, "!closed" host ended the room
+//                    "!full" 10 already in, "!closed" host ended the room
 //   room -> player : "!away" host's connection dropped (players stay), "!back" host returned
 //   room -> host   : "=id,id" players in the room (right after "!ok"), "+id" player arrived,
 //                    "-id" player left, "id:{json}" from player
@@ -21,7 +21,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const ALLOWED_ORIGINS = ['https://nturaga.github.io'];
-const MAX_IN_ROOM = 8;            // host + 7 players
+const MAX_IN_ROOM = 10;           // host + 9 players
 const MAX_MESSAGE = 96 * 1024;    // a full snapshot with terrain is about 10 KB
 const PLAYER_PER_SEC = 40;        // aiming sends at most 20 a second
 const HOST_PER_SEC = 120;
