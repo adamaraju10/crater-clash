@@ -91,6 +91,10 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 
 After each round, every tank earns cash: $50 for taking part, $1 per point of damage dealt (up to $250), $100 per knockout and $150 for winning the round. A **direct hit** (your shell touches an enemy tank) earns $75 more, and a direct hit that knocks the tank out earns another $100. Tap the **?** on any shop item for what it does and how much damage it deals. Between rounds each player shops on their own device (or in turn on a shared screen). Tap an item to buy one; on a keyboard, arrows pick, Space buys and Enter finishes. Anything you don't use carries over to later rounds. Bots shop for themselves.
 
+## Commentary
+
+The game cheers big moments with a line on screen: direct hits, knockouts, hitting yourself, multi-kills, nuke kills, near misses, shells off the screen, falls, three hits in a row, Deflector saves and the round winner. The lines are in the COMMENTARY block at the top of `game.js`; add a line to any list and it joins the mix.
+
 ## Tips
 
 - Tanks fall when the ground under them is blown away. A long fall hurts unless you have a parachute.

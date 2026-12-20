@@ -46,6 +46,76 @@ const fin = v => typeof v === 'number' && Number.isFinite(v);
 function seeded(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
+// ------------------------------------------------------------------ commentary
+// ===== COMMENTARY LINES: add more lines to any list. {Shooter} and {Target} become player names. =====
+const COMMENTARY = {
+  hit: [            // a shell touches an enemy tank
+    "{Shooter} parked one right on {Target}'s roof!",
+    "Special delivery for {Target}, courtesy of {Shooter}!",
+    "{Target} just got a free haircut from {Shooter}.",
+    "Bullseye! {Shooter} found {Target} on the first try.",
+    "{Target} felt that one in their treads.",
+    "{Target} just got an express dent from {Shooter}.",
+    "{Shooter} sends their regards, by air mail, to {Target}.",
+    "Somebody check on {Target}. That looked expensive.",
+    "{Shooter} with the snipe! {Target} never saw it coming.",
+  ],
+  knockout: [       // a tank is knocked out
+    "{Target} was blown to smithereens!",
+    "{Target} has left the battlefield, in several pieces.",
+    "{Shooter} sent {Target} into orbit!",
+    "{Target}'s tank is now modern art.",
+    "And {Target} is... scrap metal. Thanks for playing!",
+    "{Target} has been promoted to crater.",
+    "{Target} is out. Please send flowers to the dirt.",
+    "{Shooter} turned {Target} into confetti!",
+    "{Target} took a one-way trip to the scrapyard.",
+  ],
+  selfHit: [        // a player hits their own tank
+    "{Shooter} played themselves. Bold strategy.",
+  ],
+  multiKill: [      // two or more knockouts from one shot
+    "Multi-kill! {Shooter} is on a rampage!",
+  ],
+  nukeKill: [       // a knockout by Mini Nuke, Big Nuke or Doomsday Shell
+    "{Target} has been vaporized. Not even the paint survived.",
+  ],
+  lastStanding: [   // the last tank left wins the round
+    "{Shooter} rules the crater!",
+  ],
+  nearMiss: [       // a shell lands right next to an enemy tank and barely hurts it
+    "{Target} can feel the breeze from that one.",
+  ],
+  offScreen: [      // a shell flies off the edge of the screen (Open edges)
+    "{Shooter}'s shell is now visiting the moon.",
+  ],
+  fallKO: [         // a tank is knocked out by falling
+    "Gravity: 1, {Target}: 0.",
+  ],
+  streak: [         // the same player lands direct hits on three turns in a row
+    "{Shooter} is on fire!",
+  ],
+  lowWin: [         // the round winner has less than 15 health left
+    "{Shooter} won with a scratch of health left. Legendary.",
+  ],
+  deflected: [      // a Deflector pushes a shell away
+    "{Target}'s Deflector said \"not today.\"",
+  ],
+};
+// ===== END OF COMMENTARY LINES =====
+const CALLOUT_RANK = { nearMiss: 1, offScreen: 1, hit: 1, deflected: 2, selfHit: 2, knockout: 2, fallKO: 2, nukeKill: 3, streak: 4, multiKill: 4, lastStanding: 5, lowWin: 5 };
+// The host picks a line; it travels to every device with the rest of the game state.
+function commentary(kind, shooter, target) {
+  if (NET.role === 'client') return;
+  const rank = CALLOUT_RANK[kind] || 1;
+  if (S.callout && S.callout.life > 0.8 && S.callout.rank > rank) return;
+  const sName = shooter ? S.slots[shooter.i].name : '', tName = target ? S.slots[target.i].name : '';
+  const pool = COMMENTARY[kind].filter(l => (sName || !l.includes('{Shooter}')) && (tName || !l.includes('{Target}')));
+  if (!pool.length) return;
+  const line = pool[(Math.random() * pool.length) | 0].split('{Shooter}').join(sName).split('{Target}').join(tName);
+  S.callout = { t: line, life: 2.4, rank, c: kind === 'lastStanding' || kind === 'lowWin' ? '#7dffa0' : kind === 'hit' || kind === 'streak' ? '#ffe14d' : kind === 'selfHit' || kind === 'deflected' || kind === 'nearMiss' || kind === 'offScreen' ? '#8fe9ff' : '#ff8a5c' };
+}
+
 // ------------------------------------------------------------------ players and arsenal
 const PL = [['Ember', '#ff5a3c'], ['Cobalt', '#3f8ee8'], ['Sunny', '#f2c230'], ['Moss', '#4cc36b'],
   ['Violet', '#a874f0'], ['Tangerine', '#ff9a3c'], ['Frost', '#4fd8d2'], ['Bubblegum', '#f06bb0'], ['Sand', '#d8b48a'], ['Slate', '#8794a8']].map(([name, color]) => ({ name, color }));
@@ -134,7 +204,7 @@ const S = {
   settings: { wind: 'random', gravity: 'random', hills: 'random', edges: 'bounce' },
   cur: { wind: 'normal', gravity: 'normal', hills: 'rolling', edges: 'open' }, g: GRAV.normal,
   surf: new Float32Array(W), terrV: 0,
-  tanks: [], stock: [], proj: [], booms: [], flames: [], clouds: [], marks: [], timers: [], bolts: [], pops: [], texts: [], slow: 1, slowBudget: 0, hitKeys: [],
+  tanks: [], stock: [], proj: [], booms: [], flames: [], clouds: [], marks: [], timers: [], bolts: [], pops: [], texts: [], slow: 1, slowBudget: 0, hitKeys: [], callout: null, curWeapon: null, shotKills: 0, selfHitShot: false,
   shopPending: [], roundWinner: -1, matchWinner: -1, flash: 0,
   nextId: 1, waitT: 0, endT: 0, bot: null,
 };
@@ -411,6 +481,7 @@ function packState(withSurf) {
     timers: S.timers.map(b => ({ x: b.x | 0, y: b.y | 0 })),
     bolts: S.bolts.map(b => ({ id: b.id, pts: b.pts, t: r1(b.t) })),
     slow: Math.round(S.slow * 100) / 100,
+    callout: S.callout && S.callout.life > 0 ? { t: S.callout.t, life: r1(S.callout.life), c: S.callout.c } : null,
     texts: S.texts.map(t => ({ x: t.x | 0, y: t.y | 0, t: t.t, c: t.c, life: r1(t.life), big: t.big })),
     shopPending: S.shopPending, roundWinner: S.roundWinner, matchWinner: S.matchWinner, flash: r1(S.flash), terrV: S.terrV,
     surf: withSurf ? Array.from(S.surf, v => Math.round(v)) : undefined,
@@ -418,7 +489,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -537,7 +608,7 @@ function endRound() {
     st.earn = 50 + Math.min(250, Math.round(t.rdmg)) + t.rkills * 100 + (w === t ? 150 : 0) + (t.rbonus || 0);
     st.cash += st.earn;
   }
-  if (w) S.stock[w.i].wins++;
+  if (w) { S.stock[w.i].wins++; commentary(w.hp < 15 ? 'lowWin' : 'lastStanding', w, null); }
   S.endT = 0; S.proj = []; S.flames = []; S.clouds = []; S.marks = []; S.timers = []; S.pops = []; S.slow = 1;
   if (S.round + 1 >= S.rounds) {
     let best = -1, bs = -1;
@@ -596,10 +667,17 @@ function hurt(t, amt, by) {
   if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; if (amt <= 0) { addText(t.x, t.y - 42, 'shield', '#8fe9ff'); return; } }
   amt = Math.min(amt, t.hp); t.hp -= amt;
   if (amt >= 1) addText(t.x, t.y - 40, '-' + Math.round(amt), '#ffb0a0');
+  if (by === t && amt >= 3 && !S.selfHitShot) { S.selfHitShot = true; commentary('selfHit', t, t); }
   if (by && by !== t) { by.rdmg += amt; S.stock[by.i].dmg += amt; }
   if (t.hp <= 0.5) {
     t.hp = 0; t.alive = false;
     if (by && by !== t) { by.rkills++; S.stock[by.i].kills++; }
+    const killer = by && by !== t ? by : null;
+    if (killer) S.shotKills++;
+    if (killer && S.shotKills >= 2) commentary('multiKill', killer, t);
+    else if (S.curWeapon && S.curWeapon.nuke) commentary('nukeKill', killer, t);
+    else if (!by) commentary('fallKO', null, t);
+    else if (by !== t) commentary('knockout', killer, t);
     addBoom(t.x, t.y - 6, 30, '#ff8a2a', false, true);
     addText(t.x, t.y - 56, S.slots[t.i].name + ' is out!', '#ffffff');
   }
@@ -612,6 +690,10 @@ function damageArea(x, y, r, dmg, by) {
   }
 }
 function detonate(p, x, y) {
+  S.curWeapon = p.w;   // lets a knockout know it came from a nuke
+  try { detonateNow(p, x, y); } finally { S.curWeapon = null; }
+}
+function detonateNow(p, x, y) {
   p.dead = true;
   const w = p.w, by = p.owner;
   x = clamp(x, 0, W - 1);
@@ -686,8 +768,13 @@ function detonate(p, x, y) {
     return;
   }
   carve(x, y, w.r * 0.85);
+  const before = S.tanks.map(t => t.hp);
   damageArea(x, y, w.r, w.dmg, by);
   addBoom(x, y, w.r, w.color, w.nuke);
+  if (!p.child && by) {
+    const close = S.tanks.find((t, k) => t.alive && t !== by && Math.hypot(t.x - x, t.y - 7 - y) < w.r + 40 && before[k] - t.hp < 6);
+    if (close) commentary('nearMiss', by, close);
+  }
 }
 // A shell that touches a tank is a direct hit: bonus cash, and more if that hit knocks it out.
 function hitTank(p, t, y) {
@@ -698,6 +785,8 @@ function hitTank(p, t, y) {
   S.hitKeys.push(key);
   by.rbonus = (by.rbonus || 0) + 75;
   addText(t.x, t.y - 70, 'DIRECT HIT +$75', '#ffe14d', 2.2, true);
+  if (t.alive) commentary('hit', by, t);
+  if (!S.shotHadHit) { S.shotHadHit = true; by.streak = (by.streak || 0) + 1; if (by.streak >= 3) commentary('streak', by, t); }
   if (!t.alive) { by.rbonus += 100; addText(t.x, t.y - 96, 'KNOCKOUT +$100', '#ff7a5c', 2.6, true); }
 }
 function fire(t) {
@@ -706,7 +795,9 @@ function fire(t) {
   if (!hasAmmo(st.ammo[t.wi])) t.wi = 0;
   if (st.ammo[t.wi] > 0) st.ammo[t.wi]--;
   t.pow = Math.min(t.pow, maxPow(t));
-  S.slowBudget = 1.5; S.hitKeys = [];
+  if (S.lastShooter && !S.shotHadHit) S.lastShooter.streak = 0;
+  S.lastShooter = t; S.shotHadHit = false;
+  S.slowBudget = 1.5; S.hitKeys = []; S.shotKills = 0; S.selfHitShot = false;
   const w = WEAPONS[t.wi], a = t.ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), v = t.pow * VS;
   S.proj.push({ id: S.nextId++, x: t.x + c * 18, y: t.y - 13 - s * 18, vx: c * v, vy: -s * v, w, owner: t, age: 0, bounces: 0, rolling: false });
   S.phase = 'resolve'; S.waitT = 0; S.bot = null;
@@ -757,14 +848,14 @@ function stepProj(p, dt) {
     if (d > DEFLECT_R || d < 1) continue;
     p.defl = p.defl || [];
     const caught = p.defl.includes(t.i);
-    if (!caught) { if (!(t.deflect > 0)) continue; t.deflect--; p.defl.push(t.i); t.dflash = 0.5; addText(t.x, t.y - 46, t.deflect ? 'deflected' : 'deflector worn out', '#c9a8ff'); }
+    if (!caught) { if (!(t.deflect > 0)) continue; t.deflect--; p.defl.push(t.i); t.dflash = 0.5; addText(t.x, t.y - 46, t.deflect ? 'deflected' : 'deflector worn out', '#c9a8ff'); commentary('deflected', p.owner, t); }
     const f = 2600 * (1 - d / DEFLECT_R) * (p.w.id === 'big' || p.w.id === 'doom' ? 0.35 : 1);
     p.vx += dx / d * f * dt; p.vy += dy / d * f * dt;
   }
   p.vx += S.wind * WINDK * dt; p.vy += S.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
   if (S.cur.edges === 'bounce' && p.y < TOP && p.vy < 0) { p.y = 2 * TOP - p.y; p.vy = -p.vy * 0.85; }   // the ceiling is a wall too
   if ((p.x < 0 || p.x >= W) && edgeWrapBounce(p)) { /* kept in play */ }
-  else if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
+  else if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) commentary('offScreen', p.owner, null); if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
   if (p.w.kind === 'cluster' && p.vy > 0) {
     p.dead = true;
     for (let k = 0; k < 6; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + (k - 2.5) * 34, vy: p.vy + rand(-20, 30), w: CLUSTER_CHILD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true });
@@ -876,6 +967,7 @@ function planBot(t) {
 // ------------------------------------------------------------------ host simulation step
 function update(dt) {
   S.flash = Math.max(0, S.flash - dt * 1.4);
+  if (S.callout) { S.callout.life -= dt; if (S.callout.life <= 0) S.callout = null; }
   for (const t of S.tanks) if (t.dflash > 0) t.dflash -= dt;
   for (const b of S.bolts) b.t -= dt;
   S.bolts = S.bolts.filter(b => b.t > 0);
@@ -1724,8 +1816,21 @@ function drawExtras() {
 function draw(dt) {
   nameSpot = null;
   drawScreen(dt);
+  frameT(); drawCallout();
   drawInfo();
   placeNameBox();
+}
+function drawCallout() {
+  const c = S.callout;
+  if (!c || !(c.life > 0) || (S.mode !== 'play' && S.mode !== 'roundEnd' && S.mode !== 'matchEnd') || paused) return;
+  const a = clamp(c.life / 0.4, 0, 1), y = S.mode === 'play' ? TOP + 110 : 76, k = 1 + 0.15 * clamp((c.life - 2.1) / 0.3, 0, 1);
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center';
+  let fs = Math.round(30 * k); ctx.font = '900 ' + fs + 'px Impact, "Arial Black", sans-serif';
+  while (fs > 16 && ctx.measureText(c.t).width > W - 60) { fs -= 2; ctx.font = '900 ' + fs + 'px Impact, "Arial Black", sans-serif'; }
+  const tw = ctx.measureText(c.t).width;
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(W / 2 - tw / 2 - 18, y - fs - 4, tw + 36, fs + 20, 10); ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeText(c.t, W / 2, y); ctx.fillStyle = c.c || '#ffe14d'; ctx.fillText(c.t, W / 2, y);
+  ctx.restore();
 }
 function drawScreen(dt) {
   uiButtons = [];
@@ -1807,5 +1912,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, leaveOnline, startOnline, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
+  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();
