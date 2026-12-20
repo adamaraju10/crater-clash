@@ -136,7 +136,7 @@ function settingsText(o) {
 loadSettings();
 
 // ------------------------------------------------------------------ networking
-const NET = { role: 'local', link: null, conns: [], hostConn: null, code: '', mySlot: -1, status: '', snapT: 0, joinCode: '', lastSnapAt: 0 };
+const NET = { role: 'local', link: null, players: {}, hostKey: '', awaySince: 0, retryT: 0, awayT: 0, conns: [], hostConn: null, code: '', mySlot: -1, status: '', snapT: 0, joinCode: '', lastSnapAt: 0 };
 try { const q = new URLSearchParams(location.search).get('room'); if (q) NET.joinCode = q.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); } catch (e) { /* ignore */ }
 
 function onlineReady() {
@@ -145,14 +145,14 @@ function onlineReady() {
   return false;
 }
 // One WebSocket to the room. The room answers "!ok", or "!taken" / "!none" / "!full" / "!closed".
-function connectRoom(code, asHost, h) {
+function connectRoom(code, asHost, key, h) {
   let ws = null, done = false, pinger = 0;
   const stop = () => { done = true; clearInterval(pinger); };
   const link = {
     send(str) { if (ws && ws.readyState === 1) ws.send(str); },
     close() { stop(); try { if (ws) ws.close(1000); } catch (e) { /* ignore */ } },
   };
-  try { ws = new WebSocket(ROOMS_URL.replace(/^http/, 'ws').replace(/\/+$/, '') + '/room/' + code + (asHost ? '?host=1' : '')); }
+  try { ws = new WebSocket(ROOMS_URL.replace(/^http/, 'ws').replace(/\/+$/, '') + '/room/' + code + (asHost ? '?host=1&key=' + key : '')); }
   catch (e) { setTimeout(() => h.lost(), 0); return link; }
   ws.onopen = () => { pinger = setInterval(() => link.send('ping'), 25000); };   // keeps quiet rooms from timing out
   ws.onmessage = e => {
@@ -160,6 +160,7 @@ function connectRoom(code, asHost, h) {
     const m = String(e.data);
     if (m === 'pong') return;
     if (m === '!ok') { h.ok(); return; }
+    if (m === '!away' || m === '!back') { h.msg(m); return; }
     if (m[0] === '!') { stop(); h.refused(m.slice(1)); return; }
     h.msg(m);
   };
@@ -211,33 +212,60 @@ function copyLink() {
   try { navigator.clipboard.writeText(joinLink()).then(() => { NET.status = 'Link copied. Paste it to your friends.'; }, () => { NET.status = joinLink(); }); }
   catch (e) { NET.status = joinLink(); }
 }
+function genKey() { let k = ''; for (let i = 0; i < 16; i++) k += 'abcdefghijkmnopqrstuvwxyz23456789'[(Math.random() * 33) | 0]; return k; }
 function openHostRoom(tries) {
-  const code = genCode();
   NET.status = 'Opening a room...';
-  const pending = {};   // players who arrived, by id
-  const link = connectRoom(code, true, {
-    ok() { NET.role = 'host'; NET.code = code; NET.status = ''; enterHostLobby(); sfx.beep(700); },
+  hostConnect(genCode(), genKey(), true, tries);
+}
+// fresh: opening a new room. Otherwise: coming back to our room after the connection dropped
+// (phones drop it when you switch apps, for example to share the invite).
+function hostConnect(code, key, fresh, tries) {
+  const add = id => { const c = playerConn(id); NET.players[id] = c; hostConn(c); };
+  const remove = id => { const c = NET.players[id]; delete NET.players[id]; if (c) c.close(); };
+  const link = connectRoom(code, true, key, {
+    ok() {
+      NET.awaySince = 0;
+      if (fresh) { NET.role = 'host'; NET.code = code; NET.hostKey = key; NET.players = {}; NET.status = ''; enterHostLobby(); sfx.beep(700); return; }
+      NET.status = '';
+      for (const c of NET.conns) { c.last = {}; c.terrV = -1; }   // players missed updates: send everything again
+    },
     refused(why) {
       NET.link = null;
-      if (why === 'taken' && tries < 4) { openHostRoom(tries + 1); return; }
-      NET.status = 'Could not open a room. Local play still works.';
+      if (fresh && why === 'taken' && tries < 4) { openHostRoom(tries + 1); return; }
+      if (fresh) { NET.status = 'Could not open a room. Local play still works.'; return; }
+      if (why === 'taken') leaveOnline('Lost the room. Please host a new one.'); else retryOnline();
     },
     msg(m) {
-      if (m[0] === '+') { const c = playerConn(m.slice(1)); pending[c.peer] = c; hostConn(c); return; }
-      if (m[0] === '-') { const c = pending[m.slice(1)]; delete pending[m.slice(1)]; if (c) c.close(); return; }
-      const k = m.indexOf(':'); const c = k > 0 && pending[m.slice(0, k)];
+      if (m[0] === '=') { const ids = m.slice(1).split(',').filter(Boolean); for (const id of Object.keys(NET.players)) if (!ids.includes(id)) remove(id); for (const id of ids) if (!NET.players[id]) add(id); return; }
+      if (m[0] === '+') { if (!NET.players[m.slice(1)]) add(m.slice(1)); return; }
+      if (m[0] === '-') { remove(m.slice(1)); return; }
+      const k = m.indexOf(':'); const c = k > 0 && NET.players[m.slice(0, k)];
       if (!c || !c.open || !c.h.data) return;
       let d = null; try { d = JSON.parse(m.slice(k + 1)); } catch (e) { return; }
       c.h.data(d);
     },
     lost() {
       NET.link = null;
-      if (NET.role === 'host') leaveOnline('Lost the connection to online play.');
+      if (NET.role === 'host') retryOnline();
       else NET.status = 'Could not reach online play. Check the connection. Local play still works.';
     },
   });
   NET.link = link;
 }
+// Try again every couple of seconds for up to 2 minutes, and straight away when the page is shown again.
+function retryOnline(now) {
+  if ((NET.role !== 'host' && NET.role !== 'client') || NET.link) return;
+  if (!NET.awaySince) NET.awaySince = Date.now();
+  if (Date.now() - NET.awaySince > 120000) { leaveOnline(NET.role === 'host' ? 'Lost the connection to online play.' : 'Lost the connection to the host.'); return; }
+  NET.status = 'Connection dropped. Reconnecting...';
+  clearTimeout(NET.retryT);
+  NET.retryT = setTimeout(() => {
+    if (NET.link) return;
+    if (NET.role === 'host') hostConnect(NET.code, NET.hostKey, false, 0);
+    else if (NET.role === 'client') clientConnect(NET.code, false);
+  }, now ? 0 : 2000);
+}
+if (document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryOnline(true); });
 function freeSlotFor() {
   // in setup an empty seat comes first; mid-game a bot seat comes first, so the newcomer takes over a tank now
   const off = S.slots.findIndex(s => s.kind === 'off'), bot = S.slots.findIndex(s => s.kind === 'bot');
@@ -249,14 +277,16 @@ function hostConn(conn) {
   conn.on('data', d => {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello' && conn.slot < 0) {
-      const i = freeSlotFor();
+      // a player coming back after a dropped connection gets their old seat if a bot is minding it
+      const back = fin(d.slot) && d.slot >= 0 && d.slot < 8 && S.slots[d.slot | 0] && S.slots[d.slot | 0].kind !== 'human' ? d.slot | 0 : -1;
+      const i = back >= 0 ? back : freeSlotFor();
       if (i < 0) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); return; }
       conn.slot = i;
       S.slots[i] = { kind: 'human', owner: conn.peer, name: PL[i].name };
       if (S.stock.length && !S.stock[i]) S.stock[i] = newStock();
       NET.conns.push(conn);
       conn.send({ t: 'welcome', slot: i });
-      addText(W / 2, TOP + 40, S.slots[i].name + ' joined', '#fff');
+      addText(W / 2, TOP + 40, S.slots[i].name + (back >= 0 ? ' is back' : ' joined'), '#fff');
       sfx.beep(820);
     } else if (conn.slot >= 0) hostMsg(conn.slot, d);
   });
@@ -287,14 +317,33 @@ function hostMsg(slot, d) {
 }
 function joinRoom() {
   if (NET.role !== 'local' || !NET.joinCode || NET.link || !onlineReady()) return;
-  const code = NET.joinCode;
-  NET.status = 'Joining room ' + code + '...';
+  NET.status = 'Joining room ' + NET.joinCode + '...';
+  clientConnect(NET.joinCode, true);
+}
+function clientConnect(code, fresh) {
   const why = { none: 'No room with code ' + code + '. Check the code.', full: 'That room is full.', closed: 'The host closed the room.' };
-  const link = connectRoom(code, false, {
-    ok() { NET.hostConn = { open: true, send: obj => link.send(JSON.stringify(obj)) }; link.send(JSON.stringify({ t: 'hello' })); },
-    refused(r) { NET.link = null; leaveOnline(why[r] || 'Could not join that room.'); },
-    msg(m) { let d = null; try { d = JSON.parse(m); } catch (e) { return; } clientMsg(d); },
-    lost() { NET.link = null; leaveOnline(NET.role === 'client' ? 'Lost the connection to the host.' : 'Could not reach online play. Check the connection.'); },
+  const link = connectRoom(code, false, '', {
+    ok() {
+      NET.awaySince = 0;
+      NET.hostConn = { open: true, send: obj => link.send(JSON.stringify(obj)) };
+      link.send(JSON.stringify({ t: 'hello', slot: fresh ? -1 : NET.mySlot }));
+    },
+    refused(r) {
+      NET.link = null;
+      if (!fresh && r === 'none') { retryOnline(); return; }   // the host may be reconnecting too
+      leaveOnline(why[r] || 'Could not join that room.');
+    },
+    msg(m) {
+      if (m === '!away') { NET.status = "The host's connection dropped. Waiting for them..."; clearTimeout(NET.awayT); NET.awayT = setTimeout(() => { if (NET.role === 'client') leaveOnline('The host left the room.'); }, 120000); return; }
+      if (m === '!back') { NET.status = 'Joined room ' + code; clearTimeout(NET.awayT); return; }
+      let d = null; try { d = JSON.parse(m); } catch (e) { return; }
+      clientMsg(d);
+    },
+    lost() {
+      NET.link = null;
+      if (NET.role === 'client') retryOnline();
+      else leaveOnline('Could not reach online play. Check the connection.');
+    },
   });
   NET.link = link;
 }
@@ -304,8 +353,9 @@ function askJoin() {
   if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (NET.joinCode) joinRoom(); }
 }
 function leaveOnline(msg) {
-  // closing our link is enough: the room tells everyone else
-  try { if (NET.link) NET.link.close(); } catch (e) { /* ignore */ }
+  // a host who leaves ends the room for everyone; the room tells the others
+  try { if (NET.link) { if (NET.role === 'host') NET.link.send('bye'); NET.link.close(); } } catch (e) { /* ignore */ }
+  clearTimeout(NET.retryT); clearTimeout(NET.awayT); NET.awaySince = 0; NET.players = {};
   const wasHost = NET.role === 'host';
   NET.role = 'local'; NET.link = null; NET.hostConn = null; NET.conns = []; NET.mySlot = -1; NET.code = '';
   NET.status = msg || '';

@@ -5,6 +5,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 ## Unreleased
 
 - Online rooms now run through a free Cloudflare Worker instead of direct PeerJS links, so cousins in other cities and on mobile data can join. The `worker/` folder and `wrangler.toml` hold it.
+- Online rooms survive a dropped connection: if the host or a player switches apps (for example to share the invite) or loses signal, the game reconnects for up to 2 minutes, and a returning player gets their tank back from the bot.
 - Online games send about 8 times less data: the host sends only what changed, and almost nothing while someone is aiming.
 - New start screen with two choices: Play on this device, or Play online (Host a game, Join a game).
 - Online lobby for the host: a big room code, a Share invite button (the phone's share sheet, or copy the link), and a live list of who has joined with their tank colors. Joiners see the same list while they wait.

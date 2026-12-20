@@ -8,9 +8,13 @@
 //
 // Messages (plain text, kept short to save traffic):
 //   room -> anyone : "!ok" joined, "!taken" code in use, "!none" no such room,
-//                    "!full" 8 already in, "!closed" host left
-//   room -> host   : "+id" player arrived, "-id" player left, "id:{json}" from player
-//   host -> room   : "id:{json}" to one player, "*:{json}" to every player
+//                    "!full" 8 already in, "!closed" host ended the room
+//   room -> player : "!away" host's connection dropped (players stay), "!back" host returned
+//   room -> host   : "=id,id" players in the room (right after "!ok"), "+id" player arrived,
+//                    "-id" player left, "id:{json}" from player
+//   host -> room   : "id:{json}" to one player, "*:{json}" to every player, "bye" end the room
+// A host whose phone drops the connection (for example while sharing the link)
+// can come back to the same code with the same key and carry on.
 //   player -> room : "{json}" (passed to the host as "id:{json}")
 //   "ping" gets "pong" without waking the room.
 
@@ -54,13 +58,25 @@ export class Room extends DurableObject {
   }
 
   async fetch(request) {
-    const wantHost = new URL(request.url).searchParams.get('host') === '1';
+    const url = new URL(request.url);
+    const wantHost = url.searchParams.get('host') === '1';
+    const key = (url.searchParams.get('key') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
     const [client, server] = Object.values(new WebSocketPair());
     const host = this.host();
-    if (wantHost && host) this.refuse(server, 'taken');
-    else if (!wantHost && !host) this.refuse(server, 'none');
+    if (wantHost) {
+      const players = this.players();
+      const saved = players.length ? await this.ctx.storage.get('key') : null;
+      if (host || (players.length && saved && saved !== key)) this.refuse(server, 'taken');
+      else {
+        if (!players.length || saved !== key) await this.ctx.storage.put('key', key);
+        this.ctx.acceptWebSocket(server, ['host']);
+        server.send('!ok');
+        server.send('=' + players.map(p => this.idOf(p)).join(','));
+        for (const p of players) { try { p.send('!back'); } catch (e) { /* gone */ } }
+      }
+    }
+    else if (!host) this.refuse(server, 'none');
     else if (this.live().length >= MAX_IN_ROOM) this.refuse(server, 'full');
-    else if (wantHost) { this.ctx.acceptWebSocket(server, ['host']); server.send('!ok'); }
     else {
       const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('');
       this.ctx.acceptWebSocket(server, ['p:' + id]);
@@ -84,6 +100,7 @@ export class Room extends DurableObject {
     const isHost = tags.includes('host');
     if (this.tooFast(ws, isHost)) return;
     if (isHost) {
+      if (msg === 'bye') { this.endRoom(ws); return; }
       const k = msg.indexOf(':');
       if (k < 1) return;
       const to = msg.slice(0, k), body = msg.slice(k + 1);
@@ -104,10 +121,18 @@ export class Room extends DurableObject {
     try { ws.close(code >= 3000 && code < 5000 ? code : 1000, 'bye'); } catch (e) { /* already closed */ }
     if (tags.includes('gone')) return;
     if (tags.includes('host')) {
-      for (const p of this.players(ws)) { try { p.send('!closed'); p.close(1000, 'host left'); } catch (e) { /* gone */ } }
+      // keep the players: the host may be back in a moment
+      for (const p of this.players(ws)) { try { p.send('!away'); } catch (e) { /* gone */ } }
     } else {
       const h = this.host(ws);
       if (h) { try { h.send('-' + this.idOf(ws)); } catch (e) { /* gone */ } }
     }
+    if (!this.live(ws).length) this.ctx.storage.delete('key');
+  }
+
+  endRoom(hostWs) {
+    for (const p of this.players(hostWs)) { try { p.send('!closed'); p.close(1000, 'room closed'); } catch (e) { /* gone */ } }
+    this.ctx.storage.delete('key');
+    try { hostWs.close(1000, 'room closed'); } catch (e) { /* gone */ }
   }
 }
