@@ -147,60 +147,12 @@ function loadPeer(cb) {
   s.onerror = () => { NET.status = 'Could not load online play. Check the connection and try again.'; };
   document.head.appendChild(s);
 }
-function cleanName(n, fallback) { n = String(n || '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 12); return n || fallback; }
-// A small on-page text box for names and room codes (friendlier on phones than the browser's prompt).
-let dialogOpen = false;
-function textDialog(title, initial, maxLen, cb) {
-  if (dialogOpen) return;
-  if (!document.body || !document.body.appendChild || !document.createElement('div').style || typeof document.createElement('form').addEventListener !== 'function') {
-    let v = null; try { v = window.prompt(title, initial); } catch (e) { /* no prompt available */ } cb(v); return;
-  }
-  dialogOpen = true; keys.clear(); held = null;
-  const wrap = document.createElement('div');
-  wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:10;font-family:sans-serif';
-  const form = document.createElement('form');
-  form.style.cssText = 'background:#28222e;border:2px solid #ffd34d;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px;width:min(86vw,360px);color:#f3ece2';
-  const label = document.createElement('div'); label.textContent = title; label.style.cssText = 'font-weight:bold;font-size:18px';
-  const input = document.createElement('input'); input.value = initial || ''; input.maxLength = maxLen; input.autocomplete = 'off'; input.spellcheck = false;
-  input.style.cssText = 'font-size:20px;padding:10px;border-radius:8px;border:none;width:100%;box-sizing:border-box';
-  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end';
-  const mk = (txt, primary) => { const b = document.createElement('button'); b.textContent = txt; b.type = primary ? 'submit' : 'button'; b.style.cssText = 'font-size:17px;padding:10px 18px;border-radius:8px;border:none;font-weight:bold;color:#fff;background:' + (primary ? '#e8553f' : '#3a322b'); return b; };
-  const cancel = mk('Cancel', false), save = mk('Save', true);
-  row.append(cancel, save); form.append(label, input, row); wrap.append(form); document.body.append(wrap);
-  const done = v => { dialogOpen = false; wrap.remove(); cb(v); };
-  form.addEventListener('submit', e => { e.preventDefault(); done(input.value); });
-  cancel.addEventListener('click', () => done(null));
-  input.addEventListener('keydown', e => { if (e.key === 'Escape') done(null); });
-  setTimeout(() => { input.focus(); input.select(); }, 30);
-}
-function askName(fallback, cb) { textDialog('Your name', fallback, 12, v => cb(v === null ? null : cleanName(v, fallback))); }
-
-// names are remembered on this device
-const NAME_KEY = 'craterclash.names.v1', MYNAME_KEY = 'craterclash.myname.v1';
-function loadNames() { try { const a = JSON.parse(localStorage.getItem(NAME_KEY) || 'null'); if (Array.isArray(a)) a.forEach((n, i) => { if (i < 8 && typeof n === 'string' && S.slots[i].owner === 'local') S.slots[i].name = cleanName(n, PL[i].name); }); } catch (e) { /* ignore */ } }
-function saveNames() { try { const old = JSON.parse(localStorage.getItem(NAME_KEY) || 'null') || PL.map(p => p.name); S.slots.forEach((s, i) => { if (s.owner === 'local') old[i] = s.name; }); localStorage.setItem(NAME_KEY, JSON.stringify(old)); } catch (e) { /* ignore */ } }
-function myName(fallback) { try { return localStorage.getItem(MYNAME_KEY) || fallback; } catch (e) { return fallback; } }
-function saveMyName(n) { try { localStorage.setItem(MYNAME_KEY, n); } catch (e) { /* ignore */ } }
-function renameSlot(i) {
-  if (NET.role === 'client') {
-    if (i !== NET.mySlot || S.mode !== 'menu') return;
-    askName(S.slots[i].name, n => { if (n) { saveMyName(n); send({ t: 'name', name: n }); } });
-    return;
-  }
-  if (S.mode !== 'menu' || S.slots[i].owner !== 'local') return;
-  askName(S.slots[i].name, n => { if (n) { S.slots[i].name = n; saveNames(); if (i === 0) saveMyName(n); } });
-}
-loadNames();
 function genCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[(Math.random() * a.length) | 0]; return s; }
 function joinLink() { return location.origin + location.pathname + '?room=' + NET.code; }
 
 function hostRoom() {
   if (NET.role !== 'local') return;
-  askName(S.slots[0].name, name => {
-    if (name === null) return;
-    S.slots[0].name = name; saveNames(); saveMyName(name);
-    loadPeer(() => openHostPeer(0));
-  });
+  loadPeer(() => openHostPeer(0));
 }
 function openHostPeer(tries) {
   const code = genCode();
@@ -228,7 +180,7 @@ function hostConn(conn) {
       const i = freeSlotFor();
       if (i < 0) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); return; }
       conn.slot = i;
-      S.slots[i] = { kind: 'human', owner: conn.peer, name: cleanName(d.name, PL[i].name) };
+      S.slots[i] = { kind: 'human', owner: conn.peer, name: PL[i].name };
       if (S.stock.length && !S.stock[i]) S.stock[i] = newStock();
       NET.conns.push(conn);
       conn.send({ t: 'welcome', slot: i });
@@ -260,13 +212,9 @@ function hostMsg(slot, d) {
     if (d.t === 'fire') fire(t);
   } else if (d.t === 'buy' && typeof d.id === 'string') buy(slot, d.id);
   else if (d.t === 'done') shopDone(slot);
-  else if (d.t === 'name' && S.mode === 'menu' && typeof d.name === 'string') S.slots[slot].name = cleanName(d.name, S.slots[slot].name);
 }
 function joinRoom() {
   if (NET.role !== 'local' || !NET.joinCode) return;
-  askName(myName('Player'), name => { if (name === null) return; saveMyName(name); connectRoom(name); });
-}
-function connectRoom(name) {
   loadPeer(() => {
     NET.status = 'Joining room ' + NET.joinCode + '...';
     const peer = new window.Peer();
@@ -274,7 +222,7 @@ function connectRoom(name) {
     peer.on('open', () => {
       const conn = peer.connect(ROOM_PREFIX + NET.joinCode, { reliable: true, serialization: 'json' });
       NET.hostConn = conn;
-      conn.on('open', () => { conn.send({ t: 'hello', name }); });
+      conn.on('open', () => { conn.send({ t: 'hello' }); });
       conn.on('data', d => clientMsg(d));
       conn.on('close', () => leaveOnline('The host closed the room.'));
       conn.on('error', () => leaveOnline('Lost the connection to the host.'));
@@ -284,7 +232,8 @@ function connectRoom(name) {
 }
 function askJoin() {
   if (NET.joinCode) { joinRoom(); return; }
-  textDialog('Room code', '', 8, c => { if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (NET.joinCode) joinRoom(); } });
+  let c = null; try { c = window.prompt('Room code?'); } catch (e) { /* ignore */ }
+  if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (NET.joinCode) joinRoom(); }
 }
 function leaveOnline(msg) {
   try { if (NET.hostConn) NET.hostConn.close(); } catch (e) { /* ignore */ }
@@ -721,7 +670,6 @@ function localInput(dt) {
 
 const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'Tab', 'Escape']);
 addEventListener('keydown', e => {
-  if (dialogOpen) return;   // typing a name: leave the keys to the text box
   sfx.init();
   if (GAME_KEYS.has(e.code)) e.preventDefault();
   keys.add(e.code);
@@ -1082,12 +1030,7 @@ function drawMenu() {
     ctx.fillStyle = s.kind === 'human' ? PL[i].color : s.kind === 'bot' ? '#a99d90' : '#5a524a';
     ctx.fillText(s.kind === 'human' ? (online ? 'ONLINE' : 'PLAYER') : s.kind === 'bot' ? 'BOT' : 'OFF', x + 74, y + 62);
     ctx.font = '11px sans-serif'; ctx.fillStyle = '#8a7f74';
-    const canRename = client ? i === NET.mySlot : !online;
-    ctx.fillText(client ? (i === NET.mySlot ? 'this is you' : '') : online ? 'joined from another device' : '', x + 74, y + 84);
-    if (canRename) {
-      button(x + w - 82, y + 62, 74, 32, 'Rename', () => renameSlot(i), '');
-      uiButtons.push({ x: x + 70, y: y + 12, w: w - 76, h: 32, act: () => renameSlot(i) });   // tapping the name renames too
-    }
+    ctx.fillText(client ? (i === NET.mySlot ? 'this is you' : '') : online ? 'joined from another device' : 'tap to change', x + 74, y + 84);
     if (!client && !online) uiButtons.push({ x, y, w, h, act: () => cycleSlot(i) });
   }
   const by = 352;

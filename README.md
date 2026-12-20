@@ -11,7 +11,7 @@ An original turn-based tank artillery game for 2 to 8 players. Play on one share
 ## Quick start
 
 1. Open the play link.
-2. On the setup screen, tap a seat (or press 1 to 8) to make it a player, a bot or empty, and tap **Rename** to change its name. You need at least 2 tanks.
+2. On the setup screen, tap a seat (or press 1 to 8) to make it a player, a bot or empty You need at least 2 tanks.
 3. Press **START** (Enter).
 
 Players take turns. On your turn, aim, set the power, pick a weapon and fire. Every tank's health shows above it and in the strip under the top bar. The last tank standing wins the round, and the player with the most round wins takes the match.
@@ -35,9 +35,9 @@ Players take turns. On your turn, aim, set the power, pick a weapon and fire. Ev
 
 ## Playing together online
 
-1. One person opens the game and presses **Host online (H)**, then picks a name.
+1. One person opens the game and presses **Host online (H)**.
 2. They share the room code, or press **Copy join link** and send the link.
-3. Everyone else opens the link (or presses **Join a room (J)** and types the code), then picks a name. Each person gets their own seat and plays from their own laptop or phone, and can tap **Rename** on their seat to change their name before the game starts.
+3. Everyone else opens the link (or presses **Join a room (J)** and types the code). Each person gets their own seat and plays from their own laptop or phone.
 4. The host sets up bots and settings and presses **START**.
 
 The host's browser runs the game, so the host keeps the page open until the match ends. If someone leaves, a bot takes over their tank. If someone joins mid-match, they take over a bot's tank or join at the next round. Online play connects browsers directly through the free PeerJS service, so some strict school or office networks may block it.
@@ -88,7 +88,7 @@ Plain modern JavaScript, HTML5 canvas and Web Audio: no frameworks, no build ste
 
 ## Privacy
 
-The page uses Cloudflare Web Analytics to count visits. It's privacy-friendly: it sets no cookies and doesn't track players across sites. The game itself collects nothing; names and settings stay on each device.
+The page uses Cloudflare Web Analytics to count visits. It's privacy-friendly: it sets no cookies and doesn't track players across sites. The game itself collects nothing; settings stay on each device.
 
 ## License
 
