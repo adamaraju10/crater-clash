@@ -15,6 +15,7 @@ const GRAV = { moon: 170, normal: 380, heavy: 600 };
 const STORE_KEY = 'craterclash.settings.v2';
 // Address of the Cloudflare Worker that runs online rooms (see worker/). Empty means online play is off.
 const ROOMS_URL = 'https://crater-clash.nitesh-turaga.workers.dev';
+const TIP_URL = 'https://ko-fi.com/nturaga';   // Nitesh's Ko-fi page; the start screen's Tip the maker button opens it in a new tab
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
@@ -1585,6 +1586,7 @@ function drawHome() {
   else button(W / 2 + 10, 392, 220, 76, 'Join a game', askJoin, '');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center';
   ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins.', W / 2, 500);
+  button(W - 176, 532, 160, 30, 'Tip the maker', () => { try { window.open(TIP_URL, '_blank', 'noopener'); } catch (e) { /* ignore */ } }, '');   // start screen only, never in a match
   menuFooter();
 }
 function drawLocalSetup() {

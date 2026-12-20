@@ -115,6 +115,10 @@ While the game is open, it asks the browser to keep the screen on, so phones don
 
 The page uses Cloudflare Web Analytics to count visits. It's privacy-friendly: it sets no cookies and doesn't track players across sites. The game itself collects nothing; settings stay on each device.
 
+## Support the game
+
+Crater Clash is free to play, with no ads and no sign-up. If you enjoy it, you can [leave a tip on Ko-fi](https://ko-fi.com/nturaga). Tips are optional and don't unlock anything.
+
 ## License
 
 Copyright (c) 2026 Nitesh Turaga. All rights reserved.
