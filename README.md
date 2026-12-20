@@ -16,14 +16,15 @@ The start screen has two choices.
 
 **Play online:** everyone plays on their own phone or laptop.
 
-1. One person taps **Host a game**. The lobby shows a big room code.
-2. They tap **Share invite** (the phone's share sheet) or **Copy link** and send it to everyone.
-3. Everyone else opens the link, or taps **Join a game** and types the code. The host plays seat 1 and each person who joins takes the next seat. The lobby lists everyone with their tank color.
-4. The host picks how many **Bots** fill the empty seats, checks **Settings**, and taps **START**.
+1. Everyone types their name in the **Your name** box on the start screen. It's remembered for next time.
+2. One person taps **Host a game**. The lobby shows a big room code.
+3. They tap **Share invite** (the phone's share sheet) or **Copy link** and send it to everyone.
+4. Everyone else opens the link, or taps **Join a game** and types the code. The host plays seat 1 and each person who joins takes the next seat. The lobby lists everyone by name with their tank color, and names show above the tanks and in the health strip.
+5. The host picks how many **Bots** fill the empty seats, checks **Settings**, and taps **START**.
 
 The host's browser runs the game, so the host keeps the page open until the match ends. Anyone who joins after the start takes over a bot (or joins at the next round). If someone leaves, a bot takes over their tank. Online play goes through a small free Cloudflare Worker (in the `worker` folder), so it works across cities and on mobile data.
 
-On every turn you aim, set the power, pick a weapon and fire. Each tank's health bar and number sit just under it, and the strip under the top bar lists everyone's health. The last tank standing wins the round, and the player with the most round wins takes the match.
+On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't fire at full power: its top power is 40 plus 60% of its health, so 100 at full health and 70 at half. The grey part of the power meter shows what's out of reach. When a shell is about to land near a tank, the game slows down for a moment so everyone sees it coming. Each tank's health bar and number sit just under it, and the strip under the top bar lists everyone's health. The last tank standing wins the round, and the player with the most round wins takes the match.
 
 ## Controls
 
@@ -33,10 +34,13 @@ On every turn you aim, set the power, pick a weapon and fire. Each tank's health
 - **Power:** Up/Down or W/S
 - **Change weapon:** Q/E or Tab
 - **Fire:** Space
+- **Weapon details:** I, or tap the weapon's name
 - **Menu (pause, quit, leave a room, exit full screen):** Esc, or the Menu button at the top left
 - **Sound on or off:** M
 
-**Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +** and **Power -** buttons on the left, and **Prev weapon**, **Next weapon** and one big **FIRE** button on the right. You can also drag from your tank to aim. The **Menu** button at the top left lets you quit the match, leave an online room or exit full screen. On Android, the **Full screen** button on the start screen hides the browser bars. Held upright, the game asks you to turn the phone sideways.
+**Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +** and **Power -** buttons on the left, and **Prev weapon**, **Next weapon** and one big **FIRE** button on the right. You can also drag from your tank to aim. The **Menu** button at the top left lets you quit the match, leave an online room or exit full screen. Tap the weapon's name for what it does. On Android, the game goes full screen when you tap Play, Host or Join, and a **Full screen** button sits next to **Menu** if you leave it. Held upright, the game asks you to turn the phone sideways.
+
+**Add it to your home screen** so it opens like an app, full screen and sideways. Android Chrome: open the game, tap the three-dot menu, then **Add to Home screen** (or **Install app**). iPhone Safari: tap the Share button, then **Add to Home Screen**.
 
 **Mouse:** drag from your tank to aim, or use the buttons along the bottom.
 
@@ -75,12 +79,16 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Acid Rain | A cloud that drips damage below it now and for the next two turns | $160 | 0 |
 | Shockwave | Small blast that shoves nearby tanks sideways, maybe off a ledge | $80 | 0 |
 | Sky Strike | Marks a spot; three shells drop on it before the next player aims | $220 | 0 |
+| Vortex | Pulls nearby tanks toward where it lands, then pops in the middle of them | $110 | 0 |
+| Storm Rod | Lightning jumps to the three nearest tanks within reach | $130 | 0 |
+| Quake | Shakes a wide area so the ground drops away and tanks fall | $180 | 0 |
+| Time Bomb | Lands, or sticks to a tank it hits, and goes off before the next player aims | $120 | 0 |
 | Shield | Soaks up 50 damage, switches on at the start of the next round | $120 | 0 |
 | Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
 
 ## Cash and the shop
 
-After each round, every tank earns cash: $50 for taking part, $1 per point of damage dealt (up to $250), $100 per knockout and $150 for winning the round. Between rounds each player shops on their own device (or in turn on a shared screen). Tap an item to buy one; on a keyboard, arrows pick, Space buys and Enter finishes. Anything you don't use carries over to later rounds. Bots shop for themselves.
+After each round, every tank earns cash: $50 for taking part, $1 per point of damage dealt (up to $250), $100 per knockout and $150 for winning the round. A **direct hit** (your shell touches an enemy tank) earns $75 more, and a direct hit that knocks the tank out earns another $100. Tap the **?** on any shop item for what it does and how much damage it deals. Between rounds each player shops on their own device (or in turn on a shared screen). Tap an item to buy one; on a keyboard, arrows pick, Space buys and Enter finishes. Anything you don't use carries over to later rounds. Bots shop for themselves.
 
 ## Tips
 

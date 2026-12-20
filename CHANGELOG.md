@@ -4,6 +4,13 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- Player names are back, done simply: type your name once on the start screen before hosting or joining. Everyone sees it in the lobby, above your tank and in the health strip. No renaming mid-game.
+- Slow motion: when a shell is about to land near a tank, or a nuke comes down, the game slows for a moment with cinema bars so everyone feels it coming. Every device sees it at the same time.
+- Four more new weapons: Vortex, Storm Rod, Quake and Time Bomb.
+- Direct hits pay: $75 when your shell touches an enemy tank, and $100 more if that hit knocks it out, with a big callout on screen.
+- Weapon details: tap the ? on any shop item, or tap the current weapon's name (I on a keyboard), to see what it does, its damage and its price.
+- Hurt tanks fire with less power: top power is 40 plus 60% of health. The power meter greys out the part that's out of reach, and bots follow the same rule.
+- Full screen on phones: the game goes full screen when you tap Play, Host or Join, and a Full screen button sits next to Menu. It can be added to the home screen to open full screen and sideways like an app. Very wide screens now use the extra width for bigger side controls.
 - Six new weapons in the shop: Seeker, Skipper, Drill Bomb, Acid Rain, Shockwave and Sky Strike. Bots buy and use them too.
 - With Screen edges on Bounce, shells now bounce off the ceiling as well as the side walls, and the ceiling is drawn like the walls.
 - In Open and Wrap, a shell above the screen shows as a marker on the top edge that follows it, with an arrow and how high it is, so you can follow every shot. The height readout was Abhishek's idea (GitHub: adamaraju12).
