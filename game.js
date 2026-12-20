@@ -148,15 +148,59 @@ function loadPeer(cb) {
   document.head.appendChild(s);
 }
 function cleanName(n, fallback) { n = String(n || '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 12); return n || fallback; }
-function askName(fallback) { let n = null; try { n = window.prompt('Your name for this game?', fallback); } catch (e) { /* no prompt available */ } return n === null ? null : cleanName(n, fallback); }
+// A small on-page text box for names and room codes (friendlier on phones than the browser's prompt).
+let dialogOpen = false;
+function textDialog(title, initial, maxLen, cb) {
+  if (dialogOpen) return;
+  if (!document.body || !document.body.appendChild || !document.createElement('div').style || typeof document.createElement('form').addEventListener !== 'function') {
+    let v = null; try { v = window.prompt(title, initial); } catch (e) { /* no prompt available */ } cb(v); return;
+  }
+  dialogOpen = true; keys.clear(); held = null;
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:10;font-family:sans-serif';
+  const form = document.createElement('form');
+  form.style.cssText = 'background:#28222e;border:2px solid #ffd34d;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px;width:min(86vw,360px);color:#f3ece2';
+  const label = document.createElement('div'); label.textContent = title; label.style.cssText = 'font-weight:bold;font-size:18px';
+  const input = document.createElement('input'); input.value = initial || ''; input.maxLength = maxLen; input.autocomplete = 'off'; input.spellcheck = false;
+  input.style.cssText = 'font-size:20px;padding:10px;border-radius:8px;border:none;width:100%;box-sizing:border-box';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end';
+  const mk = (txt, primary) => { const b = document.createElement('button'); b.textContent = txt; b.type = primary ? 'submit' : 'button'; b.style.cssText = 'font-size:17px;padding:10px 18px;border-radius:8px;border:none;font-weight:bold;color:#fff;background:' + (primary ? '#e8553f' : '#3a322b'); return b; };
+  const cancel = mk('Cancel', false), save = mk('Save', true);
+  row.append(cancel, save); form.append(label, input, row); wrap.append(form); document.body.append(wrap);
+  const done = v => { dialogOpen = false; wrap.remove(); cb(v); };
+  form.addEventListener('submit', e => { e.preventDefault(); done(input.value); });
+  cancel.addEventListener('click', () => done(null));
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') done(null); });
+  setTimeout(() => { input.focus(); input.select(); }, 30);
+}
+function askName(fallback, cb) { textDialog('Your name', fallback, 12, v => cb(v === null ? null : cleanName(v, fallback))); }
+
+// names are remembered on this device
+const NAME_KEY = 'craterclash.names.v1', MYNAME_KEY = 'craterclash.myname.v1';
+function loadNames() { try { const a = JSON.parse(localStorage.getItem(NAME_KEY) || 'null'); if (Array.isArray(a)) a.forEach((n, i) => { if (i < 8 && typeof n === 'string' && S.slots[i].owner === 'local') S.slots[i].name = cleanName(n, PL[i].name); }); } catch (e) { /* ignore */ } }
+function saveNames() { try { const old = JSON.parse(localStorage.getItem(NAME_KEY) || 'null') || PL.map(p => p.name); S.slots.forEach((s, i) => { if (s.owner === 'local') old[i] = s.name; }); localStorage.setItem(NAME_KEY, JSON.stringify(old)); } catch (e) { /* ignore */ } }
+function myName(fallback) { try { return localStorage.getItem(MYNAME_KEY) || fallback; } catch (e) { return fallback; } }
+function saveMyName(n) { try { localStorage.setItem(MYNAME_KEY, n); } catch (e) { /* ignore */ } }
+function renameSlot(i) {
+  if (NET.role === 'client') {
+    if (i !== NET.mySlot || S.mode !== 'menu') return;
+    askName(S.slots[i].name, n => { if (n) { saveMyName(n); send({ t: 'name', name: n }); } });
+    return;
+  }
+  if (S.mode !== 'menu' || S.slots[i].owner !== 'local') return;
+  askName(S.slots[i].name, n => { if (n) { S.slots[i].name = n; saveNames(); if (i === 0) saveMyName(n); } });
+}
+loadNames();
 function genCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[(Math.random() * a.length) | 0]; return s; }
 function joinLink() { return location.origin + location.pathname + '?room=' + NET.code; }
 
 function hostRoom() {
   if (NET.role !== 'local') return;
-  const name = askName(S.slots[0].name); if (name === null) return;
-  S.slots[0].name = name;
-  loadPeer(() => openHostPeer(0));
+  askName(S.slots[0].name, name => {
+    if (name === null) return;
+    S.slots[0].name = name; saveNames(); saveMyName(name);
+    loadPeer(() => openHostPeer(0));
+  });
 }
 function openHostPeer(tries) {
   const code = genCode();
@@ -216,10 +260,13 @@ function hostMsg(slot, d) {
     if (d.t === 'fire') fire(t);
   } else if (d.t === 'buy' && typeof d.id === 'string') buy(slot, d.id);
   else if (d.t === 'done') shopDone(slot);
+  else if (d.t === 'name' && S.mode === 'menu' && typeof d.name === 'string') S.slots[slot].name = cleanName(d.name, S.slots[slot].name);
 }
 function joinRoom() {
   if (NET.role !== 'local' || !NET.joinCode) return;
-  const name = askName('Player'); if (name === null) return;
+  askName(myName('Player'), name => { if (name === null) return; saveMyName(name); connectRoom(name); });
+}
+function connectRoom(name) {
   loadPeer(() => {
     NET.status = 'Joining room ' + NET.joinCode + '...';
     const peer = new window.Peer();
@@ -237,10 +284,10 @@ function joinRoom() {
 }
 function askJoin() {
   if (NET.joinCode) { joinRoom(); return; }
-  let c = null; try { c = window.prompt('Room code?'); } catch (e) { /* ignore */ }
-  if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); joinRoom(); }
+  textDialog('Room code', '', 8, c => { if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (NET.joinCode) joinRoom(); } });
 }
 function leaveOnline(msg) {
+  try { if (NET.hostConn) NET.hostConn.close(); } catch (e) { /* ignore */ }
   try { if (NET.peer) NET.peer.destroy(); } catch (e) { /* ignore */ }
   const wasClient = NET.role === 'client';
   NET.role = 'local'; NET.peer = null; NET.hostConn = null; NET.conns = []; NET.mySlot = -1; NET.code = '';
@@ -674,6 +721,7 @@ function localInput(dt) {
 
 const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'Tab', 'Escape']);
 addEventListener('keydown', e => {
+  if (dialogOpen) return;   // typing a name: leave the keys to the text box
   sfx.init();
   if (GAME_KEYS.has(e.code)) e.preventDefault();
   keys.add(e.code);
@@ -702,15 +750,18 @@ function onKey(code) {
     else if (code === 'KeyM') sfx.toggle();
     else if (code === 'KeyH' && NET.role === 'local') hostRoom();
     else if (code === 'KeyJ' && NET.role === 'local') askJoin();
+  } else if (paused && (S.mode === 'play' || S.mode === 'roundEnd' || S.mode === 'matchEnd')) {
+    if (code === 'Escape' || code === 'KeyP' || code === 'Enter' || code === 'Space') paused = false;
+    else if (code === 'KeyQ') leaveMatch();
   } else if (S.mode === 'play') {
-    if (code === 'Space' || code === 'Enter') { if (paused && NET.role === 'local') paused = false; else doFire(); }
-    else if (code === 'KeyQ' && paused && NET.role === 'local') { paused = false; S.mode = 'menu'; }
+    if (code === 'Space' || code === 'Enter') doFire();
     else if (code === 'KeyQ' || code === 'PageUp') cycleWeapon(-1);
     else if (code === 'KeyE' || code === 'Tab' || code === 'PageDown') cycleWeapon(1);
-    else if ((code === 'Escape' || code === 'KeyP') && NET.role === 'local') paused = !paused;
+    else if (code === 'Escape' || code === 'KeyP') paused = true;
     else if (code === 'KeyM') sfx.toggle();
   } else if (S.mode === 'roundEnd') {
-    if (host && (code === 'Enter' || code === 'Space') && S.endT > 1) goShop();
+    if (code === 'Escape') paused = true;
+    else if (host && (code === 'Enter' || code === 'Space') && S.endT > 1) goShop();
   } else if (S.mode === 'shop') {
     if (myShopSlot() < 0) return;
     if (code === 'ArrowRight' || code === 'KeyD') shopSel = (shopSel + 1) % SHOP.length;
@@ -724,6 +775,13 @@ function onKey(code) {
     else if (host && code === 'Escape') S.mode = 'menu';
   }
 }
+// leave the current match: back to setup (and the lobby for an online room), or out of the room for a joined player
+function leaveMatch() {
+  paused = false;
+  if (NET.role === 'client') { leaveOnline('You left the room.'); return; }
+  S.mode = 'menu'; S.proj = []; S.flames = []; S.shopPending = [];
+}
+function exitFullscreen() { try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* ignore */ } }
 const MODES = ['human', 'bot', 'off'];
 function cycleSlot(n) { const s = S.slots[n]; if (s.owner !== 'local') return; s.kind = MODES[(MODES.indexOf(s.kind) + 1) % 3]; sfx.beep(520); }
 const ROUND_OPTS = [1, 3, 5, 7, 10];
@@ -756,6 +814,7 @@ cv.addEventListener('pointerdown', e => {
     if (b.act) b.act();
     return;
   }
+  if (paused) return;
   if (S.mode === 'play' && p.y > TOP && p.y < FLOOR && p.x >= 0 && p.x <= W && myTurnTank()) { dragging = true; dragAim(p); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } }
   else if (S.mode === 'roundEnd' && NET.role !== 'client' && S.endT > 1) goShop();
 });
@@ -838,11 +897,12 @@ function drawTank(t, a, icon) {
   ctx.beginPath(); ctx.moveTo(x, y - 13); ctx.lineTo(x + Math.cos(r) * 17, y - 13 - Math.sin(r) * 17); ctx.stroke(); ctx.lineCap = 'butt';
   if (t.shield > 0) { ctx.strokeStyle = 'rgba(140,230,255,' + (0.3 + 0.4 * t.shield / 50) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 8, 20, 0, TAU); ctx.stroke(); }
   if (!t.alive || icon) return;
-  const w = 32;
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 33, w + 2, 6);
-  ctx.fillStyle = t.hp > 50 ? '#5fd86f' : t.hp > 25 ? '#f0c23a' : '#e8553f'; ctx.fillRect(x - w / 2, y - 32, w * t.hp / 100, 4);
-  ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = PL[t.i].color;
-  const s = S.slots[t.i]; ctx.fillText((s ? s.name : '') + (s && s.kind === 'bot' ? ' (bot)' : ''), x, y - 37);
+  const w = 44, hp = Math.max(0, Math.ceil(t.hp));
+  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x - w / 2 - 1, y - 35, w + 2, 9);
+  ctx.fillStyle = hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f'; ctx.fillRect(x - w / 2, y - 34, w * hp / 100, 7);
+  ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+  const s = S.slots[t.i], label = (s ? s.name : '') + (s && s.kind === 'bot' ? ' (bot)' : '');
+  ctx.fillStyle = '#000'; ctx.fillText(label + '  ' + hp, x + 1, y - 40); ctx.fillStyle = PL[t.i].color; ctx.fillText(label + '  ' + hp, x, y - 41);
 }
 function drawWorld(dt) {
   if (!sky) sky = buildSky();
@@ -868,7 +928,7 @@ function drawWorld(dt) {
   const cur = S.tanks[S.turn];
   if (S.mode === 'play' && S.phase === 'aim' && cur && cur.alive) {
     const bob = Math.sin(performance.now() / 180) * 3;
-    ctx.fillStyle = PL[cur.i].color; ctx.beginPath(); ctx.moveTo(cur.x - 6, cur.y - 52 + bob); ctx.lineTo(cur.x + 6, cur.y - 52 + bob); ctx.lineTo(cur.x, cur.y - 44 + bob); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = PL[cur.i].color; ctx.beginPath(); ctx.moveTo(cur.x - 7, cur.y - 68 + bob); ctx.lineTo(cur.x + 7, cur.y - 68 + bob); ctx.lineTo(cur.x, cur.y - 58 + bob); ctx.closePath(); ctx.fill();
     if (mine) { // aim guide
       const r = aim.ang * Math.PI / 180, L = 20 + aim.pow * 0.7;
       ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5;
@@ -914,15 +974,30 @@ function bigText(t, y, size, color) {
 
 function drawHUD() {
   ctx.fillStyle = 'rgba(10,8,14,.85)'; ctx.fillRect(0, 0, W, TOP);
+  button(6, 6, 72, 32, 'Menu', () => { paused = true; }, '');
   const cur = S.tanks[S.turn];
   ctx.textAlign = 'left'; ctx.font = 'bold 17px sans-serif';
   if (cur) {
     const s = S.slots[cur.i];
-    ctx.fillStyle = PL[cur.i].color; ctx.fillText(s.name + "'s turn", 14, 28);
+    ctx.fillStyle = PL[cur.i].color; ctx.fillText(s.name + "'s turn", 90, 28);
     const nw = ctx.measureText(s.name + "'s turn").width;
     ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90';
     const online = s.online || (s.owner && s.owner !== 'local');
-    ctx.fillText(s.kind === 'bot' ? 'bot is aiming' : isMine(cur.i) ? (NET.role === 'local' ? '' : 'your turn') : online ? 'playing online' : '', 22 + nw, 27);
+    ctx.fillText(s.kind === 'bot' ? 'bot is aiming' : isMine(cur.i) ? (NET.role === 'local' ? '' : 'your turn') : online ? 'playing online' : '', 98 + nw, 27);
+  }
+  // everyone's health, always visible
+  if (S.tanks.length) {
+    const n = S.tanks.length, cw = Math.min(150, (W - 16) / n), x0 = W / 2 - cw * n / 2;
+    ctx.fillStyle = 'rgba(10,8,14,.6)'; ctx.fillRect(x0 - 4, TOP, cw * n + 8, 22);
+    S.tanks.forEach((t, k) => {
+      const x = x0 + k * cw, hp = Math.max(0, Math.ceil(t.hp)), s = S.slots[t.i];
+      ctx.fillStyle = PL[t.i].color; ctx.beginPath(); ctx.arc(x + 8, TOP + 11, 5, 0, TAU); ctx.fill();
+      ctx.textAlign = 'left'; ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = t.alive ? '#f3ece2' : '#6b6258';
+      let name = s ? s.name : ''; while (name.length > 3 && ctx.measureText(name).width > cw - 52) name = name.slice(0, -1);
+      ctx.fillText(name, x + 17, TOP + 15);
+      ctx.textAlign = 'right'; ctx.fillStyle = !t.alive ? '#6b6258' : hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f';
+      ctx.fillText(t.alive ? String(hp) : 'out', x + cw - 6, TOP + 15);
+    });
   }
   // wind
   ctx.textAlign = 'center'; ctx.fillStyle = '#f3ece2'; ctx.font = 'bold 12px sans-serif';
@@ -1007,7 +1082,9 @@ function drawMenu() {
     ctx.fillStyle = s.kind === 'human' ? PL[i].color : s.kind === 'bot' ? '#a99d90' : '#5a524a';
     ctx.fillText(s.kind === 'human' ? (online ? 'ONLINE' : 'PLAYER') : s.kind === 'bot' ? 'BOT' : 'OFF', x + 74, y + 62);
     ctx.font = '11px sans-serif'; ctx.fillStyle = '#8a7f74';
-    ctx.fillText(client ? (i === NET.mySlot ? 'this is you' : '') : online ? 'joined from another device' : 'tap to change', x + 74, y + 84);
+    const canRename = client ? i === NET.mySlot : !online;
+    ctx.fillText(client ? (i === NET.mySlot ? 'this is you' : '') : online ? 'joined from another device' : 'tap to switch', x + 74, y + 84);
+    if (canRename) button(x + w - 66, y + 66, 58, 26, 'Rename', () => renameSlot(i), '');
     if (!client && !online) uiButtons.push({ x, y, w, h, act: () => cycleSlot(i) });
   }
   const by = 352;
@@ -1100,14 +1177,15 @@ function drawPad() {
   const sty = mine ? '' : 'off', who = cur && S.slots[cur.i];
   ctx.fillStyle = '#14110e';
   if (LAY.side === 'lr') {
-    const pw = LAY.ox, bw = pw - 20, lx = -pw + 10, rx = W + 10, bh = 118;
+    const pw = LAY.ox, bw = pw - 20, lx = -pw + 10, rx = W + 10, bh = 106;
     ctx.fillRect(-pw, 0, pw, H); ctx.fillRect(W, 0, pw, H);
     ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#f3ece2';
     ctx.fillText('Angle ' + Math.round(src.ang) + '\u00b0', lx + bw / 2, 34); ctx.fillText('Power ' + Math.round(src.pow), lx + bw / 2, 58);
     button(lx, 76, bw, bh, 'Aim left', null, sty, mine ? 'angL' : null);
     button(lx, 76 + (bh + 10), bw, bh, 'Aim right', null, sty, mine ? 'angR' : null);
     button(lx, 76 + 2 * (bh + 10), bw, bh, 'Power +', null, sty, mine ? 'powUp' : null);
-    button(lx, 76 + 3 * (bh + 10), bw, 120, 'Power -', null, sty, mine ? 'powDn' : null);
+    button(lx, 76 + 3 * (bh + 10), bw, bh, 'Power -', null, sty, mine ? 'powDn' : null);
+    button(lx, 76 + 4 * (bh + 10), bw, 600 - 86 - 4 * (bh + 10), 'Menu', () => { paused = true; }, '');
     ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; ctx.fillText(w.name, rx + bw / 2, 34);
     ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText(n < 0 ? 'unlimited' : n + ' left', rx + bw / 2, 56);
     button(rx, 76, bw, 100, 'Prev weapon', mine ? () => cycleWeapon(-1) : null, sty);
@@ -1132,7 +1210,8 @@ function drawPad() {
 }
 function drawExtras() {
   // full screen helps on phones; iPhones don't allow it for web pages, so the button only shows where it works
-  if (isTouch && S.mode === 'menu' && !showSettings && document.fullscreenEnabled && !document.fullscreenElement) {
+  if (S.mode === 'menu' && !showSettings && document.fullscreenElement) button(W - 150, 8, 142, 32, 'Exit full screen', exitFullscreen, '');
+  else if (isTouch && S.mode === 'menu' && !showSettings && document.fullscreenEnabled && !document.fullscreenElement) {
     button(W - 130, 8, 122, 32, 'Full screen', () => {
       document.documentElement.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } }).catch(() => {});
     }, '');
@@ -1159,11 +1238,15 @@ function draw(dt) {
   drawBar();
   drawPad();
   drawExtras();
-  if (S.mode === 'play' && paused && NET.role === 'local') {
-    ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(0, 0, W, H);
-    bigText('PAUSED', H / 2 - 60, 56, '#ffd34d');
-    button(W / 2 - 110, H / 2 - 20, 220, 46, 'Resume (Space)', () => { paused = false; }, 'primary');
-    button(W / 2 - 110, H / 2 + 40, 220, 46, 'Quit to setup (Q)', () => { paused = false; S.mode = 'menu'; }, '');
+  if (paused) {
+    uiButtons = [];   // only the menu's own buttons work while it is open
+    ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(-LAY.ox, 0, LAY.cw, LAY.ch);
+    bigText(NET.role === 'local' ? 'PAUSED' : 'MENU', 150, 56, '#ffd34d');
+    if (NET.role !== 'local') { ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center'; ctx.fillText('The online game keeps going while this is open.', W / 2, 186); }
+    button(W / 2 - 150, 210, 300, 64, 'Resume', () => { paused = false; }, 'primary');
+    button(W / 2 - 150, 290, 300, 64, NET.role === 'client' ? 'Leave the room' : NET.role === 'host' ? 'End match for everyone' : 'Quit to setup', leaveMatch, '');
+    if (document.fullscreenElement) button(W / 2 - 150, 370, 300, 64, 'Exit full screen', exitFullscreen, '');
+    ctx.font = '13px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Keyboard: Esc resumes, Q leaves.', W / 2, 470);
   } else if (S.mode === 'roundEnd' || S.mode === 'matchEnd') {
     ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, 0, W, H);
     const host = NET.role !== 'client';
