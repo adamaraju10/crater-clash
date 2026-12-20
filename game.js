@@ -1125,7 +1125,7 @@ function drawPad() {
     button(gap, y, bw, bh, 'Aim left', null, sty, mine ? 'angL' : null); button(gap * 2 + bw, y, bw, bh, 'Aim right', null, sty, mine ? 'angR' : null); y += bh + gap;
     button(gap, y, bw, bh, 'Power -', null, sty, mine ? 'powDn' : null); button(gap * 2 + bw, y, bw, bh, 'Power +', null, sty, mine ? 'powUp' : null); y += bh + gap;
     button(gap, y, qw, bh, 'Prev', mine ? () => cycleWeapon(-1) : null, sty); button(gap * 2 + qw, y, qw, bh, 'Next', mine ? () => cycleWeapon(1) : null, sty);
-    button(gap * 3 + qw * 2, y, qw * 2 + gap, bh, mine ? 'FIRE' : (who ? who.name + "'s turn" : 'Wait'), mine ? doFire : null, mine ? 'primary' : 'off');
+    button(gap * 3 + qw * 2, y, qw * 2, bh, mine ? 'FIRE' : (who ? who.name + "'s turn" : 'Wait'), mine ? doFire : null, mine ? 'primary' : 'off');
     y += bh + gap;
     if (isTouch && y + 40 < LAY.ch) { ctx.font = '24px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Turn your phone sideways for a bigger view.', W / 2, Math.min(LAY.ch - 24, y + 44)); }
   }
