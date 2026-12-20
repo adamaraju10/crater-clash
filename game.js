@@ -1069,7 +1069,7 @@ function playerRows(y0, you) {
   // the people in an online room, two columns of four
   const seats = S.slots.map((s, i) => ({ s, i })).filter(o => o.s.kind === 'human');
   seats.forEach(({ s, i }, k) => {
-    const x = k < 4 ? 170 : 520, y = y0 + (k % 4) * 44;
+    const x = seats.length <= 4 ? W / 2 - 150 : (k < 4 ? 170 : 520), y = y0 + (k % 4) * 44;
     ctx.fillStyle = '#28222e'; rr(x, y, 300, 36, 8); ctx.fill();
     ctx.strokeStyle = PL[i].color; ctx.lineWidth = 2; rr(x, y, 300, 36, 8); ctx.stroke();
     ctx.save(); ctx.translate(x + 26, y + 28); drawTank({ i, x: 0, y: 0, alive: true, hp: 100, shield: 0 }, 50, true); ctx.restore();
@@ -1136,12 +1136,12 @@ function drawHostLobby() {
   ctx.textAlign = 'center'; ctx.font = '14px sans-serif'; ctx.fillStyle = '#d8cfc4';
   ctx.fillText('Room code', W / 2, 82);
   ctx.font = '900 64px Impact, "Arial Black", sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.fillText(NET.code, W / 2, 146);
-  button(W / 2 - 250, 162, 240, 50, navigator.share ? 'Share invite' : 'Copy invite link', shareInvite, 'primary');
-  button(W / 2 + 10, 162, 240, 50, 'Copy link', copyLink, '');
+  if (navigator.share) { button(W / 2 - 250, 166, 240, 50, 'Share invite', shareInvite, 'primary'); button(W / 2 + 10, 166, 240, 50, 'Copy link', copyLink, ''); }
+  else button(W / 2 - 130, 166, 260, 50, 'Copy invite link', copyLink, 'primary');
   const n = humanSeats().length;
   ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.textAlign = 'center';
-  ctx.fillText(n === 1 ? 'Waiting for players to join...' : n + ' players in the room', W / 2, 238);
-  playerRows(250, 0);
+  ctx.fillText(n === 1 ? 'Waiting for players to join...' : n + ' players in the room', W / 2, 242);
+  playerRows(254, 0);
   const free = 8 - n, bots = Math.min(botCount, free), total = n + bots, ok = total >= 2;
   const by = 438;
   button(60, by, 200, 50, 'Bots: ' + bots + ' (B)', cycleBots, '');
