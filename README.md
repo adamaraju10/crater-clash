@@ -94,12 +94,12 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Pilot Rocket | You steer it left and right (hold Aim left or Aim right, or the arrow keys) for about 2.5 seconds until its fuel runs out | $140 | 0 |
 | Triple Nuke | Splits into three nuclear warheads at the top of its arc, which spread out as they fall | $224 | 0 |
 | Time Bomb | Lands, or sticks to a tank it hits, and goes off before the next player aims | $84 | 0 |
-| Shield | Soaks up 50 damage, switches on at the start of the next round; the S badge by the tank shows the points left | $120 | 0 |
-| Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
-| Deflector | A force field from the next round that pushes enemy shells away so they land off to the side; uses one charge per enemy shot it turns (a Cluster Bomb counts as one), wears out after 3, and Big Nukes and Doomsday Shells partly punch through; the D badge shows the charges left | $180 | 0 |
-| Blast Plating | From the next round, every blast that reaches your tank does a third less damage, until the plating has saved 45; the P badge shows what's left | $150 | 0 |
-| Heat Coat | For the next round, fire, Acid Rain and Storm Rod lightning do no damage; the H badge shows it's on | $90 | 0 |
-| Rebound Spring | From the next round, the first enemy shell that hits your tank directly flies back toward the shooter; the R badge shows it's ready | $200 | 0 |
+| Shield | Soaks up 50 damage, switches on at the start of the next round; the S badge by the tank shows the points left | $84 | 0 |
+| Parachute | Opens by itself and stops damage from one fall | $42 | 0 |
+| Deflector | A force field from the next round that pushes enemy shells away so they land off to the side; uses one charge per enemy shot it turns (a Cluster Bomb counts as one), wears out after 3, and Big Nukes and Doomsday Shells partly punch through; the D badge shows the charges left | $126 | 0 |
+| Blast Plating | From the next round, every blast that reaches your tank does a third less damage, until the plating has saved 45; the P badge shows what's left | $105 | 0 |
+| Heat Coat | For the next round, fire, Acid Rain and Storm Rod lightning do no damage; the H badge shows it's on | $63 | 0 |
+| Rebound Spring | From the next round, the first enemy shell that hits your tank directly flies back toward the shooter; the R badge shows it's ready | $140 | 0 |
 
 ## Cash and the shop
 

@@ -159,12 +159,12 @@ const PILOT_FUEL = 2.5, PILOT_PUSH = 160;
 const CLUSTER_CHILD = { id: 'bomblet', name: 'Bomblet', kind: 'blast', r: 20, dmg: 24, color: '#ff9a3c' };
 const STRIKE_CHILD = { id: 'strikeShell', name: 'Strike Shell', kind: 'blast', r: 30, dmg: 40, color: '#ff3b3b' };
 const SHOP_COLS = 6;
-const ITEMS = [{ id: 'shield', name: 'Shield', price: 120, desc: 'Soaks up 50 damage next round' },
-               { id: 'chute', name: 'Parachute', price: 60, desc: 'No damage from one fall' },
-               { id: 'deflect', name: 'Deflector', price: 180, desc: 'Field that bends shells away, 3 times' },
-               { id: 'plate', name: 'Blast Plating', price: 150, desc: 'Cuts blast damage by a third, up to 45' },
-               { id: 'coat', name: 'Heat Coat', price: 90, desc: 'No fire, acid or lightning damage for a round' },
-               { id: 'rebound', name: 'Rebound Spring', price: 200, desc: 'Sends the first direct hit back' }];
+const ITEMS = [{ id: 'shield', name: 'Shield', price: 84, desc: 'Soaks up 50 damage next round' },
+               { id: 'chute', name: 'Parachute', price: 42, desc: 'No damage from one fall' },
+               { id: 'deflect', name: 'Deflector', price: 126, desc: 'Field that bends shells away, 3 times' },
+               { id: 'plate', name: 'Blast Plating', price: 105, desc: 'Cuts blast damage by a third, up to 45' },
+               { id: 'coat', name: 'Heat Coat', price: 63, desc: 'No fire, acid or lightning damage for a round' },
+               { id: 'rebound', name: 'Rebound Spring', price: 140, desc: 'Sends the first direct hit back' }];
 const ITEM_FIELD = { shield: 'shields', chute: 'chutes', deflect: 'deflects', plate: 'plates', coat: 'coats', rebound: 'rebounds' };
 INFO.shield = ['A force field that switches on at the start of the next round and soaks up the first 50 damage.', 'Blocks 50 damage'];
 INFO.chute = ['Opens by itself when your tank falls, so the fall does no damage. One use each.', 'Stops one fall'];

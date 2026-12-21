@@ -5,7 +5,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 ## Unreleased
 
 - **Sound switch:** a **Sound** button on the start screen and in the Menu turns all game sounds on or off, and the game remembers the choice next time. M still works on a keyboard.
-- **Cheaper weapons:** every weapon in the shop costs 30% less, so players can buy more from the second round on. Armor, shields and parachutes keep their prices.
+- **Cheaper shop:** everything in the shop, weapons, armor, shields and parachutes, costs 30% less, so players can buy more from the second round on.
 - **Keep the game going:** if the host leaves through the menu, the next player becomes the host and the match carries on with everyone's tanks, cash and weapons. If the host's connection drops and doesn't come back within about 12 seconds, the next player takes over the same way. The host can still end the match for everyone.
 - **Rejoin:** after leaving a room by accident, the start screen offers **Rejoin room** and puts you back in your own tank (the old host too). **Join a game** stays on the screen beside it, so you can still join a different room.
 - **Full screen:** if the phone drops you out of full screen mid-game, a Full screen button appears at the top, and the next tap also brings it back. Only one such button shows during play, and between rounds it sits clear of your cash.
