@@ -4,6 +4,13 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- **Keep the game going:** if the host leaves through the menu, the next player becomes the host and the match carries on with everyone's tanks, cash and weapons. If the host's connection drops and doesn't come back within about 12 seconds, the next player takes over the same way. The host can still end the match for everyone.
+- **Rejoin:** after leaving a room by accident, the start screen offers **Rejoin room** and puts you back in your own tank (the old host too).
+- **Full screen:** if the phone drops you out of full screen mid-game, a Full screen button appears at the top, and the next tap also brings it back.
+- **Power follows health:** a tank's top power now equals its health (never under 10), so badly hurt tanks really can't reach far. Sudden death still lifts the limit when nobody gets hurt for a few turns.
+- **Starting kit every round:** each round you get back at least 3 Heavy Shells, a Mini Nuke, a Cluster Bomb, a Dirt Mound and a Dirt Digger; anything you buy comes on top.
+- **Triple Nuke ($320):** splits into three nuclear warheads at the top of its arc, which spread out as they fall. Each is a little smaller than a Mini Nuke. A Deflector counts it as one shot.
+- **Suggestion box:** in the help panel (now **Help & feedback** on the start screen). Notes become GitHub issues through the online rooms Worker once its `GITHUB_TOKEN` secret is set (steps in the README).
 - **Bot levels:** a new Bots row in Settings picks Easy, Normal or Hard (Normal by default, remembered on each device; online, the host's choice applies). Easy and Normal bots miss like people do: their first shots are well off and improve over a few turns, they misjudge the wind, they don't always pick the best weapon, they steer Pilot Rockets less and buy fewer nukes. Hard bots aim as before. In test games, a simulated new player won about 4 rounds in 5 against Easy bots, about half against Normal, and rarely against Hard.
 - On the big side buttons, the weapon info ? moved from the top-right corner, where a phone's rounded screen corner could cut it off, to the inner side of the weapon name, and it's bigger. The whole weapon name area opens the details.
 - On phones with a notch or a home bar (recent iPhones, many Androids), the game now stays inside the safe area, so no button sits under the notch.

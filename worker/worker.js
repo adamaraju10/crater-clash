@@ -6,6 +6,10 @@
 // It runs on the Workers Free plan: if a daily free limit is ever reached,
 // rooms stop working until the next day. Nothing here can charge money.
 //
+// It also takes feedback from the game's Suggestion box (POST /feedback) and files it as a
+// GitHub issue on the game's repo. That needs a Worker secret named GITHUB_TOKEN: a fine-grained
+// GitHub token for this one repo with Issues set to Read and write. Without it, feedback is turned away.
+//
 // Messages (plain text, kept short to save traffic):
 //   room -> anyone : "!ok" joined, "!taken" code in use, "!none" no such room,
 //                    "!full" 10 already in, "!closed" host ended the room
@@ -26,9 +30,38 @@ const MAX_MESSAGE = 96 * 1024;    // a full snapshot with terrain is about 10 KB
 const PLAYER_PER_SEC = 40;        // aiming sends at most 20 a second
 const HOST_PER_SEC = 120;
 
+const REPO = 'nturaga/crater-clash';
+const recent = new Map();   // IP -> times of recent feedback, to keep the issue list free of spam (best effort)
+function cors(body, status) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0], 'Vary': 'Origin' } });
+}
+async function feedback(request, env) {
+  if (!ALLOWED_ORIGINS.includes(request.headers.get('Origin') || '')) return new Response('Not allowed', { status: 403 });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0], 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' } });
+  if (request.method !== 'POST') return cors({ error: 'post only' }, 405);
+  if (!env.GITHUB_TOKEN) return cors({ error: 'not set up' }, 503);
+  const ip = request.headers.get('CF-Connecting-IP') || 'x', now = Date.now();
+  const times = (recent.get(ip) || []).filter(t => now - t < 3600000);
+  if (times.length >= 5) return cors({ error: 'too many' }, 429);
+  let d = null; try { d = JSON.parse((await request.text()).slice(0, 4000)); } catch (e) { return cors({ error: 'bad request' }, 400); }
+  const clean = v => String(v || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+  const text = clean(d && d.text).slice(0, 1500), name = clean(d && d.name).replace(/\s+/g, ' ').slice(0, 24);
+  if (text.length < 3) return cors({ error: 'empty' }, 400);
+  times.push(now); recent.set(ip, times);
+  const title = 'Feedback: ' + text.replace(/\s+/g, ' ').slice(0, 60) + (text.length > 60 ? '...' : '');
+  const body = text + '\n\n---\nSent from the Suggestion box in the game' + (name ? ' by ' + name : '') + '.';
+  const r = await fetch('https://api.github.com/repos/' + REPO + '/issues', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + env.GITHUB_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'crater-clash-feedback', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, body }),
+  });
+  return r.ok ? cors({ ok: true }, 200) : cors({ error: 'github ' + r.status }, 502);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/feedback') return feedback(request, env);
     const m = url.pathname.match(/^\/room\/([A-Z0-9]{4,8})$/);
     if (!m) return new Response('Crater Clash rooms are running.', { status: 200, headers: { 'Content-Type': 'text/plain' } });
     const origin = request.headers.get('Origin') || '';

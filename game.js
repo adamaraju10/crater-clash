@@ -149,9 +149,12 @@ const WEAPONS = [
   { id: 'quake',   name: 'Quake',          kind: 'quake',   r: 220, dmg: 20,  price: 180, start: 0,  color: '#c98b4a', desc: 'Shakes the ground so tanks fall' },
   { id: 'timer',   name: 'Time Bomb',      kind: 'timer',   r: 60,  dmg: 70,  price: 120, start: 0,  color: '#ffb02e', desc: 'Ticks, then a big blast next turn' },
   { id: 'pilot',   name: 'Pilot Rocket',   kind: 'guided',  r: 30,  dmg: 50,  price: 200, start: 0,  color: '#ff8de0', desc: 'You steer it left and right while its fuel lasts' },
+  { id: 'triple',  name: 'Triple Nuke',    kind: 'triple',  r: 44,  dmg: 50,  price: 320, start: 0,  color: '#c8ff4d', desc: 'Splits into 3 nuclear warheads at the top', nuke: true },
 ];
 const INFO = {"light": ["The basic shot. A small blast, and you never run out.", "Damage up to 30, small blast"], "heavy": ["A heavier shell with a bigger blast than the Light Shell.", "Damage up to 48, medium blast"], "mini": ["A small nuke. A wide blast that lights up the sky.", "Damage up to 62, wide blast"], "big": ["A big nuke. Clears out a huge crater and anything near it.", "Damage up to 80, huge blast"], "doom": ["The biggest blast in the game. Keep well clear of it yourself.", "Damage up to 110, enormous blast"], "cluster": ["Splits into 6 bomblets at the top of its arc, which rain down over an area.", "Up to 24 per bomblet"], "bounce": ["Bounces off the ground up to 3 times before it goes off. Good for reaching behind hills.", "Damage up to 42, medium blast"], "roll": ["Lands, then rolls downhill and blows up in a dip or against a tank.", "Damage up to 46, medium blast"], "fire": ["Splashes fire along the ground. Tanks standing in it keep burning for a few seconds.", "Small hit, then about 30 from the fire"], "mound": ["Piles a hill of dirt where it lands. Use it to bury a tank or build a wall.", "No damage"], "dig": ["Scoops out a big hole. Tanks above it drop in and can take fall damage.", "Light damage, big hole"], "seek": ["Flies like a normal shell, then steers toward the nearest tank on the way down.", "Damage up to 44, medium blast"], "skip": ["Skims low along the ground in two hops and goes off on the third touch.", "Damage up to 44, medium blast"], "drill": ["Burrows into the dirt where it lands and tunnels sideways, then erupts right under the first tank it reaches.", "Damage up to 58, medium blast"], "acid": ["Bursts into a cloud that drips acid on everything below it, now and on each of the next two turns.", "About 15 a turn to tanks under it"], "shove": ["A small blast with a big shockwave that pushes nearby tanks sideways, maybe off a ledge.", "Damage up to 14, plus any fall"], "strike": ["Marks the spot where it lands. Three shells drop on that spot before the next player aims.", "Up to 40 per shell"], "vortex": ["Pulls every nearby tank toward the spot where it lands, then pops in the middle of them.", "Damage up to 36 when it pops"], "storm": ["Lands with a crack, then lightning jumps to the three nearest tanks within reach.", "26 to each tank it reaches"], "quake": ["Shakes the ground over a wide area. The dirt drops away, so tanks fall and take damage.", "Up to 20, plus any fall"], "timer": ["Lands, or sticks to a tank it hits, and ticks. It goes off with a big blast before the next player aims.", "Damage up to 70, wide blast"]};
 INFO.pilot = ['A rocket you fly yourself. After you fire, hold Aim left or Aim right (or the arrow keys) to push it sideways for about 2.5 seconds, until the fuel bar runs out. Then it falls like a normal shell.', 'Damage up to 50, medium blast'];
+INFO.triple = ['Flies as one shell, then splits into three nuclear warheads at the top of its arc. They spread out as they fall, so one shot can hit a whole group of tanks. Each warhead is a little smaller than a Mini Nuke.', 'Up to 50 per warhead, 3 warheads'];
+const WARHEAD = { id: 'warhead', name: 'Warhead', kind: 'blast', r: 44, dmg: 50, color: '#c8ff4d', nuke: true };
 const PILOT_FUEL = 2.5, PILOT_PUSH = 160;
 const CLUSTER_CHILD = { id: 'bomblet', name: 'Bomblet', kind: 'blast', r: 20, dmg: 24, color: '#ff9a3c' };
 const STRIKE_CHILD = { id: 'strikeShell', name: 'Strike Shell', kind: 'blast', r: 30, dmg: 40, color: '#ff3b3b' };
@@ -173,7 +176,7 @@ const DEFLECT_R = 80;
 const AIM_HELP_PER_GAME = 2;   // dotted path for the first half of the shot, at most twice per player per game
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
 // a hurt tank can't fire as hard: full health keeps 100 power, almost dead tops out at 40
-const maxPow = t => t ? S.sudden ? 100 : clamp(Math.round(40 + 60 * Math.max(0, Math.ceil(t.hp)) / 100), 40, 100) : 100;   // from the health number shown, so every screen agrees
+const maxPow = t => t ? S.sudden ? 100 : clamp(Math.ceil(t.hp), 10, 100) : 100;   // top power follows health one to one, never under 10   // from the health number shown, so every screen agrees
 const SHOP = WEAPONS.slice(1).map((w, k) => ({ type: 'w', wi: k + 1, id: w.id, name: w.name, price: w.price, desc: w.desc }))
   .concat(ITEMS.map(it => ({ type: 'i', id: it.id, name: it.name, price: it.price, desc: it.desc })));
 const hasAmmo = n => n < 0 || n > 0;
@@ -337,13 +340,23 @@ function openHostRoom(tries) {
 }
 // fresh: opening a new room. Otherwise: coming back to our room after the connection dropped
 // (phones drop it when you switch apps, for example to share the invite).
-function hostConnect(code, key, fresh, tries) {
+function hostMessage(m) {
   const add = id => { const c = playerConn(id); NET.players[id] = c; hostConn(c); };
   const remove = id => { const c = NET.players[id]; delete NET.players[id]; if (c) c.close(); };
+  if (m[0] === '=') { const ids = m.slice(1).split(',').filter(Boolean); for (const id of Object.keys(NET.players)) if (!ids.includes(id)) remove(id); for (const id of ids) if (!NET.players[id]) add(id); return; }
+  if (m[0] === '+') { if (!NET.players[m.slice(1)]) add(m.slice(1)); return; }
+  if (m[0] === '-') { remove(m.slice(1)); return; }
+  const k = m.indexOf(':'); const c = k > 0 && NET.players[m.slice(0, k)];
+  if (!c || !c.open || !c.h.data) return;
+  let d = null; try { d = JSON.parse(m.slice(k + 1)); } catch (e) { return; }
+  c.h.data(d);
+}
+function hostLinkHandlers() { NET.onHostMsg = hostMessage; }
+function hostConnect(code, key, fresh, tries) {
   const link = connectRoom(code, true, key, {
     ok() {
       NET.awaySince = 0;
-      if (fresh) { NET.role = 'host'; NET.code = code; NET.hostKey = key; NET.players = {}; NET.status = ''; enterHostLobby(); sfx.beep(700); return; }
+      if (fresh) { NET.role = 'host'; NET.code = code; NET.hostKey = key; NET.players = {}; NET.status = ''; enterHostLobby(); rememberRoom(code, 0); sfx.beep(700); return; }
       NET.status = '';
       for (const c of NET.conns) { c.last = {}; c.terrV = -1; }   // players missed updates: send everything again
     },
@@ -351,17 +364,13 @@ function hostConnect(code, key, fresh, tries) {
       NET.link = null;
       if (fresh && why === 'taken' && tries < 4) { openHostRoom(tries + 1); return; }
       if (fresh) { NET.status = 'Could not open a room. Local play still works.'; return; }
-      if (why === 'taken') leaveOnline('Lost the room. Please host a new one.'); else retryOnline();
+      if (why === 'taken') {   // someone else kept the game going while we were away: carry on as a player in our own seat
+        const mine = S.slots.findIndex(x => x.kind === 'human' && x.owner === 'local');
+        NET.role = 'client'; NET.mySlot = mine; NET.conns = []; NET.players = {}; NET.status = 'Rejoining room ' + code + '...';
+        clientConnect(code, false);
+      } else retryOnline();
     },
-    msg(m) {
-      if (m[0] === '=') { const ids = m.slice(1).split(',').filter(Boolean); for (const id of Object.keys(NET.players)) if (!ids.includes(id)) remove(id); for (const id of ids) if (!NET.players[id]) add(id); return; }
-      if (m[0] === '+') { if (!NET.players[m.slice(1)]) add(m.slice(1)); return; }
-      if (m[0] === '-') { remove(m.slice(1)); return; }
-      const k = m.indexOf(':'); const c = k > 0 && NET.players[m.slice(0, k)];
-      if (!c || !c.open || !c.h.data) return;
-      let d = null; try { d = JSON.parse(m.slice(k + 1)); } catch (e) { return; }
-      c.h.data(d);
-    },
+    msg(m) { hostMessage(m); },
     lost() {
       NET.link = null;
       if (NET.role === 'host') retryOnline();
@@ -396,10 +405,14 @@ function hostConn(conn) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello' && conn.slot < 0) {
       // a player coming back after a dropped connection gets their old seat if a bot is minding it
-      const back = fin(d.slot) && d.slot >= 0 && d.slot < PL.length && S.slots[d.slot | 0] && S.slots[d.slot | 0].kind !== 'human' ? d.slot | 0 : -1;
+      // (after a new host takes over, everyone says hello again and keeps their seat)
+      const sl = fin(d.slot) && d.slot >= 0 && d.slot < PL.length ? d.slot | 0 : -1, cur = sl >= 0 ? S.slots[sl] : null;
+      const same = !!cur && cur.kind === 'human' && (cur.owner === conn.peer || cur.owner === 'away');
+      const back = cur && (same || cur.kind !== 'human') ? sl : -1;
       const i = back >= 0 ? back : freeSlotFor();
       if (i < 0) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); return; }
       conn.slot = i;
+      if (same) { S.slots[i].owner = conn.peer; NET.conns.push(conn); conn.send({ t: 'welcome', slot: i }); return; }
       S.slots[i] = { kind: 'human', owner: conn.peer, name: cleanName(d.name) || PL[i].name };
       if (S.stock.length && !S.stock[i]) S.stock[i] = newStock();
       NET.conns.push(conn);
@@ -451,16 +464,20 @@ function clientConnect(code, fresh) {
     ok() {
       NET.awaySince = 0;
       NET.hostConn = { open: true, send: obj => link.send(JSON.stringify(obj)) };
-      link.send(JSON.stringify({ t: 'hello', slot: fresh ? -1 : NET.mySlot, name: myName }));
+      link.send(JSON.stringify({ t: 'hello', slot: fresh ? (NET.rejoinSlot >= 0 && NET.rejoinCode === code ? NET.rejoinSlot : -1) : NET.mySlot, name: myName }));
     },
     refused(r) {
       NET.link = null;
       if (!fresh && r === 'none') { retryOnline(); return; }   // the host may be reconnecting too
+      if (fresh && r === 'none' && NET.rejoinCode === code && (NET.rejoinTries = (NET.rejoinTries || 0) + 1) < 12) {   // the room may be between hosts for a moment
+        NET.status = 'Waiting for room ' + code + '...'; setTimeout(() => { if (NET.role === 'local' && !NET.link) clientConnect(code, true); }, 2500); return;
+      }
+      if (r === 'none' || r === 'closed') forgetRoom();
       leaveOnline(why[r] || 'Could not join that room.');
     },
     msg(m) {
-      if (m === '!away') { NET.status = "The host's connection dropped. Waiting for them..."; clearTimeout(NET.awayT); NET.awayT = setTimeout(() => { if (NET.role === 'client') leaveOnline('The host left the room.'); }, 120000); return; }
-      if (m === '!back') { NET.status = 'Joined room ' + code; clearTimeout(NET.awayT); return; }
+      if (m === '!away') { NET.status = "The host's connection dropped. Waiting for them..."; clearTimeout(NET.awayT); NET.awayT = setTimeout(() => { if (NET.role === 'client') leaveOnline('The host left the room.'); }, 120000); planTakeover(); return; }
+      if (m === '!back') { NET.status = 'Joined room ' + code; clearTimeout(NET.awayT); clearTimeout(NET.takeT); link.send(JSON.stringify({ t: 'hello', slot: NET.mySlot, name: myName })); return; }
       let d = null; try { d = JSON.parse(m); } catch (e) { return; }
       clientMsg(d);
     },
@@ -478,9 +495,11 @@ function askJoin() {
   let c = null; try { c = window.prompt('Room code?'); } catch (e) { /* ignore */ }
   if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (NET.joinCode) joinRoom(); }
 }
-function leaveOnline(msg) {
-  // a host who leaves ends the room for everyone; the room tells the others
-  try { if (NET.link) { if (NET.role === 'host') NET.link.send('bye'); NET.link.close(); } } catch (e) { /* ignore */ }
+function leaveOnline(msg, endForAll) {
+  // A host who leaves hands the game to another player so it keeps going; "End match for everyone" closes the room.
+  const handed = NET.role === 'host' && !endForAll && NET.link && handOver();
+  if (NET.role === 'host' && NET.code) { if (handed) rememberRoom(NET.code, S.slots.findIndex(x => x.kind === 'human' && x.owner === 'local')); else forgetRoom(); }
+  try { if (NET.link) { if (NET.role === 'host' && !handed) NET.link.send('bye'); NET.link.close(); } } catch (e) { /* ignore */ }
   clearTimeout(NET.retryT); clearTimeout(NET.awayT); NET.awaySince = 0; NET.players = {};
   const wasHost = NET.role === 'host';
   NET.role = 'local'; NET.link = null; NET.hostConn = null; NET.conns = []; NET.mySlot = -1; NET.code = '';
@@ -489,10 +508,88 @@ function leaveOnline(msg) {
   S.slots = wasHost && NET.savedSlots ? NET.savedSlots : defaultSlots();
   NET.savedSlots = null;
   for (const s of S.slots) if (s.owner !== 'local') { s.kind = 'bot'; s.owner = 'local'; }
+  offerRejoin();
+}
+function offerRejoin() { const lr = lastRoom(); if (lr) { NET.joinCode = lr.code; NET.rejoinCode = lr.code; NET.rejoinSlot = lr.slot; } else if (NET.rejoinCode === NET.joinCode) NET.joinCode = ''; }
+// ---- keeping a room alive: Rejoin, handing the host role over, and taking over when the host is gone
+const LAST_KEY = 'craterclash.lastRoom';
+function rememberRoom(code, slot) { try { localStorage.setItem(LAST_KEY, JSON.stringify({ code, slot, at: Date.now() })); } catch (e) { /* ignore */ } }
+function forgetRoom() { try { localStorage.removeItem(LAST_KEY); } catch (e) { /* ignore */ } NET.rejoinCode = ''; NET.rejoinSlot = -1; }
+function lastRoom() { try { const d = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); if (d && /^[A-Z0-9]{4,8}$/.test(d.code) && Date.now() - d.at < 6 * 3600 * 1000) return d; } catch (e) { /* ignore */ } return null; }
+const TANK_REFS = ['owner', 'safe', 'stuck'];
+function hostState() {   // everything a new host needs to carry on, with tank links turned into seat numbers
+  const ref = o => { const c = { ...o }; for (const k of TANK_REFS) if (c[k] && typeof c[k] === 'object') c[k] = { $t: c[k].i }; if (c.w && typeof c.w === 'object' && c.w.id && (WEAPONS.includes(c.w) || [CLUSTER_CHILD, STRIKE_CHILD, WARHEAD, TIMER_BLAST].includes(c.w))) c.w = { $w: c.w.id }; return c; };
+  const st = {};
+  for (const k of Object.keys(S)) {
+    const v = S[k];
+    if (k === 'surf') st.surf = Array.from(v, x => Math.round(x * 10) / 10);
+    else if (k === 'curWeapon') st.curWeapon = null;
+    else if (Array.isArray(v) && ['proj', 'flames', 'clouds', 'marks', 'timers', 'pops'].includes(k)) st[k] = v.map(ref);
+    else st[k] = v;
+  }
+  st.slots = S.slots.map(x => x.kind === 'human' && x.owner === 'local' ? { kind: 'bot', owner: 'local', name: x.name } : { ...x });   // the leaving host's own seats get bots
+  st.full = true;
+  return st;
+}
+function adoptState(st, mySlot) {   // the new host takes over the game, from a full hand-over or from its last update
+  const wpn = id => WEAPONS.find(w => w.id === id) || [CLUSTER_CHILD, STRIKE_CHILD, WARHEAD, TIMER_BLAST].find(w => w.id === id) || WEAPONS[0];
+  for (const k of Object.keys(st)) if (k !== 'surf' && k !== 'full' && k !== 'hk') S[k] = st[k];
+  if (Array.isArray(st.surf) && st.surf.length === W) S.surf = Float32Array.from(st.surf);
+  const tank = i => S.tanks.find(t => t.i === i) || null;
+  const unref = o => { for (const k of TANK_REFS) if (o[k] && o[k].$t !== undefined) o[k] = tank(o[k].$t); if (o.w && o.w.$w) o.w = wpn(o.w.$w); return o; };
+  for (const k of ['proj', 'flames', 'clouds', 'marks', 'timers', 'pops']) S[k] = (S[k] || []).map(unref);
+  if (!st.full) {   // only the last update: fill in what the players' copy leaves out, and replay a shot that was in the air
+    S.tanks.forEach(t => { t.mem = t.mem || {}; t.rdmg = t.rdmg || 0; t.rkills = t.rkills || 0; t.rbonus = t.rbonus || 0; t.burn = 0; t.falling = false; t.fallV = 0; t.fallFrom = t.y; t.chuteOpen = !!t.chute; });
+    S.stock.forEach(x => { if (x) { x.dmg = x.dmg || 0; x.ammo = WEAPONS.map((w, wi) => x.ammo[wi] !== undefined ? x.ammo[wi] : w.start); } });
+    S.clouds.forEach(c => { c.rainT = c.rain || 0; });
+    S.proj = []; S.booms = []; S.pops = []; S.bolts = [];
+    if (S.mode === 'play' && S.phase === 'resolve') { S.phase = 'aim'; S.waitT = 0; }
+    S.slots = S.slots.map((x, i) => i === mySlot ? { kind: 'human', owner: 'local', name: x.name } : x.kind === 'human' && x.online ? { kind: 'human', owner: 'away', name: x.name } : x.kind === 'human' ? { kind: 'bot', owner: 'local', name: x.name } : { kind: x.kind, owner: 'local', name: x.name });
+  } else S.slots = S.slots.map((x, i) => i === mySlot ? { kind: 'human', owner: 'local', name: x.name } : x.kind === 'human' && x.owner !== 'local' ? { ...x, owner: 'away' } : x);
+  S.nextId = Math.max(S.nextId || 1, 1000000) + ((Math.random() * 1000) | 0); S.bot = null; S.trade = null; S.awayUntil = Date.now() + 15000;
+  S.texts.push({ x: W / 2, y: TOP + 40, t: S.slots[mySlot].name + ' is the host now', c: '#ffffff', life: 3, big: false });
+}
+function handOver() {   // the leaving host gives the game to the next person in it
+  const next = NET.conns.filter(c => c.open && c.slot >= 0 && S.slots[c.slot] && S.slots[c.slot].kind === 'human').sort((a, b) => a.slot - b.slot)[0];
+  if (!next) return false;
+  try { next.send({ t: 'becomeHost', key: NET.hostKey, state: hostState() }); } catch (e) { return false; }
+  return true;
+}
+function planTakeover() {   // the host vanished: the first player in seat order takes over, then the next, and so on
+  clearTimeout(NET.takeT);
+  const online = S.slots.map((x, i) => x.kind === 'human' && x.online ? i : -1).filter(i => i >= 0);
+  const rank = online.indexOf(NET.mySlot); if (rank < 0 || !S.hk) return;
+  NET.takeT = setTimeout(() => { if (NET.role === 'client' && NET.status.indexOf('dropped') >= 0) takeOver(S.hk, JSON.parse(JSON.stringify({ ...S, surf: Array.from(S.surf) })), true); }, 12000 + rank * 10000);
+}
+function takeOver(key, st, fromSnap) {
+  const code = NET.code, mySlot = NET.mySlot;
+  clearTimeout(NET.awayT); clearTimeout(NET.takeT);
+  try { if (NET.link) NET.link.close(); } catch (e) { /* ignore */ }
+  NET.link = null; NET.hostConn = null; NET.status = 'Taking over as host...';
+  let tries = 0;
+  const go = () => {
+    const link = connectRoom(code, true, key, {
+      ok() {
+        NET.role = 'host'; NET.code = code; NET.hostKey = key; NET.players = {}; NET.conns = []; NET.awaySince = 0; NET.status = '';
+        adoptState(st, mySlot); rememberRoom(code, mySlot); sfx.beep(700);
+        NET.link = link; hostLinkHandlers(link);
+      },
+      refused(why) {   // the old host is still leaving, or someone else took over first
+        NET.link = null;
+        if (why === 'taken' && ++tries < (fromSnap ? 2 : 12)) { setTimeout(go, 700); return; }
+        NET.role = 'client'; NET.status = 'Rejoining room ' + code + '...'; clientConnect(code, false);
+      },
+      msg(m) { if (NET.onHostMsg) NET.onHostMsg(m); },
+      lost() { NET.link = null; if (NET.role === 'host') retryOnline(); },
+    });
+    NET.link = link;
+  };
+  go();
 }
 function clientMsg(d) {
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'welcome') { NET.role = 'client'; NET.mySlot = d.slot | 0; NET.code = NET.joinCode; NET.status = 'Joined room ' + NET.joinCode; sfx.beep(820); }
+  if (d.t === 'welcome') { const again = NET.role === 'client' && NET.mySlot === (d.slot | 0); NET.role = 'client'; NET.mySlot = d.slot | 0; NET.code = NET.code || NET.joinCode; NET.status = 'Joined room ' + NET.code; rememberRoom(NET.code, NET.mySlot); NET.rejoinTries = 0; if (!again) sfx.beep(820); }
+  else if (d.t === 'becomeHost' && typeof d.key === 'string' && d.state) takeOver(d.key, d.state, false);
   else if (d.t === 'full') leaveOnline('That room is full.');
   else if (d.t === 'snap' && NET.role === 'client') applySnap(d.s);
 }
@@ -504,7 +601,7 @@ function packState(withSurf) {
     slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
     tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, dflash: t.dflash > 0 ? 1 : 0 })),
     stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
-    helpTurn: S.helpTurn, botLevel: S.botLevel, sudden: !!S.sudden, trade: S.trade, tradeNote: S.tradeNote,
+    helpTurn: S.helpTurn, botLevel: S.botLevel, hk: NET.role === 'host' ? NET.hostKey : undefined, sudden: !!S.sudden, trade: S.trade, tradeNote: S.tradeNote,
     proj: S.proj.map(p => p.w.kind === 'guided' ? { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind, f: Math.round(p.fuel * 10) / 10, o: p.owner ? p.owner.i : -1 } : { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind }),
     booms: S.booms.map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), r: b.r, t: r1(b.t * 10) / 10, dur: b.dur, nuke: b.nuke, color: b.color, kill: b.kill, ring: b.ring, swirl: b.swirl, quake: b.quake })),
     flames: S.flames.map(f => ({ id: f.id, x0: f.x0 | 0, x1: f.x1 | 0, t: r1(f.t) })),
@@ -521,7 +618,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -657,8 +754,12 @@ function endRound() {
     S.matchWinner = best; S.mode = 'matchEnd'; sfx.win();
   } else { S.mode = 'roundEnd'; sfx.beep(660); }
 }
+function refillKit() {   // the standard kit comes back after every round, before the shop, so purchases add on top
+  for (const st of S.stock) if (st) WEAPONS.forEach((w, wi) => { if (w.start > 0 && (st.ammo[wi] || 0) < w.start) st.ammo[wi] = w.start; });
+}
 function goShop() {
   if (S.mode !== 'roundEnd') return;
+  refillKit();
   S.shopPending = [];
   for (const t of S.tanks) { const s = S.slots[t.i]; if (s.kind === 'bot') botShop(t.i); else if (s.kind === 'human') S.shopPending.push(t.i); }
   for (const i of activeSlots()) if (!S.tanks.some(t => t.i === i) && S.slots[i].kind === 'human') S.shopPending.push(i);
@@ -963,13 +1064,18 @@ function stepProj(p, dt) {
       t.deflect--; t.deflShots.push(p.shot); if (t.deflShots.length > 20) t.deflShots.shift();
       t.dflash = 0.5; addText(t.x, t.y - 46, t.deflect ? 'deflected, ' + t.deflect + ' left' : 'deflector used up', '#c9a8ff'); commentary('deflected', p.owner, t);
     }
-    const f = 2600 * (1 - d / DEFLECT_R) * (p.w.id === 'big' || p.w.id === 'doom' ? 0.35 : 1);
+    const f = 2600 * (1 - d / DEFLECT_R) * (p.w.id === 'big' || p.w.id === 'doom' || p.w.id === 'warhead' ? 0.35 : 1);
     p.vx += dx / d * f * dt; p.vy += dy / d * f * dt;
   }
   p.vx += S.wind * WINDK * dt; p.vy += S.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
   if (S.cur.edges === 'bounce' && p.y < TOP && p.vy < 0) { p.y = 2 * TOP - p.y; p.vy = -p.vy * 0.85; }   // the ceiling is a wall too
   if ((p.x < 0 || p.x >= W) && edgeWrapBounce(p)) { /* kept in play */ }
   else if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) commentary('offScreen', p.owner, null); if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
+  if (p.w.kind === 'triple' && p.vy > 0) {   // three warheads spread out from the top of the arc
+    p.dead = true;
+    for (let k = -1; k <= 1; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + k * 70, vy: p.vy, w: WARHEAD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true, shot: p.shot });
+    return;
+  }
   if (p.w.kind === 'cluster' && p.vy > 0) {
     p.dead = true;
     for (let k = 0; k < 6; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + (k - 2.5) * 34, vy: p.vy + rand(-20, 30), w: CLUSTER_CHILD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true, shot: p.shot });
@@ -1060,7 +1166,7 @@ function planBotWith(t, sk) {
   const tryShot = (a, p) => { const l = simLand(t, a, p); if (!l) return; const err = Math.abs(l.x - tx) + Math.abs(l.y - ty) * 0.4; if (err < best.err) best = { err, ang: a, pow: p, land: l }; };
   const open = S.cur.edges === 'open';
   const cap = maxPow(t);
-  for (let a = open ? (right ? 14 : 98) : 8; a <= (open ? (right ? 82 : 166) : 172); a += 3) for (let p = 22; p <= cap; p += 3) tryShot(a, p);
+  for (let a = open ? (right ? 14 : 98) : 8; a <= (open ? (right ? 82 : 166) : 172); a += 3) for (let p = Math.min(22, cap); p <= cap; p += 3) tryShot(a, p);
   const b0 = best;
   for (let da = -2; da <= 2; da += 0.5) for (let dp = -2; dp <= 2; dp += 0.5) tryShot(clamp(b0.ang + da, 0, 180), clamp(b0.pow + dp, 5, cap));
   const land = best.land || { x: tx, y: ty };
@@ -1071,6 +1177,7 @@ function planBotWith(t, sk) {
     if (w.kind === 'cluster') { r = 55; dmg = 40; } else if (w.kind === 'fire') { r = 75; dmg = 30; }
     else if (w.kind === 'seek') { r = 45; } else if (w.kind === 'skip') { r = 40; dmg = 36; } else if (w.kind === 'drill') { r = 50; }
     else if (w.kind === 'acid') { r = 95; dmg = 40; } else if (w.kind === 'shove') { r = 90; dmg = 22; } else if (w.kind === 'strike') { r = 50; dmg = 85; }
+    else if (w.kind === 'triple') { r = 110; dmg = 75; }
     else if (w.kind === 'vortex') { r = 120; dmg = 30; } else if (w.kind === 'storm') { r = 200; dmg = 30; } else if (w.kind === 'quake') { r = 150; dmg = 22; } else if (w.kind === 'timer') { r = 60; dmg = 60; }
     if (Math.hypot(t.x - land.x, t.y - 7 - land.y) < r + TR + 14) return;  // never blow yourself up
     let v = 0;
@@ -1089,6 +1196,7 @@ function planBotWith(t, sk) {
 
 // ------------------------------------------------------------------ host simulation step
 function update(dt) {
+  if (S.awayUntil && Date.now() > S.awayUntil) { S.awayUntil = 0; S.slots.forEach(x => { if (x.kind === 'human' && x.owner === 'away') { x.kind = 'bot'; x.owner = 'local'; } }); }
   S.flash = Math.max(0, S.flash - dt * 1.4);
   if (S.callout) { S.callout.life -= dt; if (S.callout.life <= 0) S.callout = null; }
   for (const t of S.tanks) if (t.dflash > 0) t.dflash -= dt;
@@ -1411,10 +1519,10 @@ function onKey(code) {
 // leave the current match: back to setup (and the lobby for an online room), or out of the room for a joined player
 function leaveMatch() {
   paused = false;
-  if (NET.role === 'client') { leaveOnline('You left the room.'); return; }
+  if (NET.role === 'client') { leaveOnline('You left the room. Tap Rejoin to come back.'); return; }
   S.mode = 'menu'; S.proj = []; S.flames = []; S.clouds = []; S.marks = []; S.timers = []; S.pops = []; S.slow = 1; S.shopPending = [];
 }
-function exitFullscreen() { try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* ignore */ } }
+function exitFullscreen() { wantFull = false; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* ignore */ } }
 const MODES = ['human', 'bot', 'off'];
 function cycleSlot(n) { const s = S.slots[n]; if (s.owner !== 'local') return; s.kind = MODES[(MODES.indexOf(s.kind) + 1) % 3]; sfx.beep(520); }
 const ROUND_OPTS = [1, 3, 5, 7, 10];
@@ -1830,11 +1938,11 @@ function drawHome() {
   ctx.textAlign = 'right'; ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('Your name', W / 2 - 160, 364);
   nameSpot = [W / 2 - 150, 340, 300, 38];
   button(W / 2 - 230, 392, 220, 76, 'Host a game', hostRoom, '');
-  if (NET.joinCode) button(W / 2 + 10, 392, 220, 76, 'Join room ' + NET.joinCode, joinRoom, 'primary');
+  if (NET.joinCode) button(W / 2 + 10, 392, 220, 76, (NET.rejoinCode === NET.joinCode ? 'Rejoin room ' : 'Join room ') + NET.joinCode, joinRoom, 'primary');
   else button(W / 2 + 10, 392, 220, 76, 'Join a game', askJoin, '');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center';
   ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins, ? for how to play.', W / 2, 500);
-  button(16, 532, 160, 30, 'How to play', openAbout, '');   // opens the About / How to play panel
+  button(16, 532, 160, 30, 'Help & feedback', openAbout, '');   // opens the About / How to play panel
   button(W - 176, 532, 160, 30, 'Tip the maker', () => { try { window.open(TIP_URL, '_blank', 'noopener'); } catch (e) { /* ignore */ } }, '');   // start screen only, never in a match
   menuFooter();
 }
@@ -1889,7 +1997,7 @@ function drawHostLobby() {
   button(60, by, 200, 50, 'Bots: ' + bots + ' (B)', cycleBots, '');
   button(280, by, 200, 50, 'Settings (S)', () => { showSettings = true; }, '');
   button(500, by, 200, 50, ok ? 'START (Enter)' : 'Need 2 tanks', startOnline, ok ? 'primary' : 'off');
-  button(720, by, 180, 50, 'Close room', () => leaveOnline('Room closed.'), '');
+  button(720, by, 180, 50, 'Close room', () => leaveOnline('Room closed.', true), '');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
   ctx.fillText('Bots fill empty seats when you start. Anyone who joins after the start takes over a bot (or joins next round).', W / 2, 510);
   ctx.fillStyle = '#8fe9ff';
@@ -2060,13 +2168,20 @@ function keepAwake() {
 if (document.addEventListener) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
   for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, keepAwake, { passive: true });
+  document.addEventListener('pointerup', () => { if (wantFull && isTouch && S.mode !== 'menu' && canFullscreen()) enterFullscreen(); }, { passive: true });   // dropped out of full screen: the next tap brings it back
 }
 keepAwake();
 // ---- full screen (phones need a tap to allow it)
 function canFullscreen() { return !!(isTouch && document.fullscreenEnabled && !document.fullscreenElement); }
+let wantFull = false;   // the player chose full screen; if the phone drops it, the next tap brings it back
+function enterFullscreen() {
+  wantFull = true;
+  try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } }).catch(() => {}); } catch (e) { /* not supported */ }
+}
 function goFullscreen() {
   try {
     if (!canFullscreen() || !document.documentElement.requestFullscreen) return;
+    wantFull = true;
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } }).catch(() => {});
   } catch (e) { /* not supported */ }
 }
@@ -2109,6 +2224,22 @@ function openAbout() {
   sfx.click();
 }
 function closeAbout() { if (aboutEl && aboutEl.classList) aboutEl.classList.remove('open'); try { cv.focus(); } catch (e) { /* ignore */ } }
+// Suggestion box: the text goes to the online rooms Worker, which files it as a GitHub issue (the token stays there)
+const fbText = aboutEl ? document.getElementById('fb-text') : null, fbSend = aboutEl ? document.getElementById('fb-send') : null, fbStatus = aboutEl ? document.getElementById('fb-status') : null;
+if (fbSend && fbText && fbStatus) {
+  fbText.addEventListener('keydown', e => e.stopPropagation());
+  fbSend.addEventListener('click', async () => {
+    const text = fbText.value.trim();
+    if (text.length < 3) { fbStatus.textContent = 'Type a few words first.'; return; }
+    fbSend.disabled = true; fbStatus.textContent = 'Sending...';
+    try {
+      const r = await fetch(ROOMS_URL.replace(/\/+$/, '') + '/feedback', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ text, name: myName }) });
+      if (r.ok) { fbText.value = ''; fbStatus.textContent = 'Thanks! Your note was sent.'; }
+      else fbStatus.textContent = r.status === 503 ? "The suggestion box isn't switched on yet." : r.status === 429 ? 'That is a lot of notes for one hour. Try again later.' : "Couldn't send it just now. Try again later.";
+    } catch (e) { fbStatus.textContent = "Couldn't send it. Check the connection."; }
+    fbSend.disabled = false;
+  });
+}
 if (aboutEl && aboutEl.addEventListener) {
   aboutEl.addEventListener('click', e => { if (e.target === aboutEl || (e.target.classList && e.target.classList.contains('close'))) closeAbout(); });
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchmove', 'wheel']) aboutEl.addEventListener(ev, e => e.stopPropagation(), { passive: true });
@@ -2162,10 +2293,9 @@ function drawPad() {
 function drawExtras() {
   // full screen helps on phones; iPhones don't allow it for web pages, so the button only shows where it works
   if (S.mode === 'menu' && !showSettings && document.fullscreenElement) button(W - 150, 8, 142, 32, 'Exit full screen', exitFullscreen, '');
-  else if (isTouch && S.mode === 'menu' && !showSettings && document.fullscreenEnabled && !document.fullscreenElement) {
-    button(W - 130, 8, 122, 32, 'Full screen', () => {
-      document.documentElement.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } }).catch(() => {});
-    }, '');
+  else if (isTouch && S.mode === 'menu' && !showSettings && document.fullscreenEnabled && !document.fullscreenElement) button(W - 130, 8, 122, 32, 'Full screen', enterFullscreen, '');
+  else if (isTouch && S.mode !== 'menu' && !paused && document.fullscreenEnabled && !document.fullscreenElement) {   // kicked out mid-game (a notification, the share sheet, the back gesture)
+    button(S.mode === 'play' ? W / 2 + 70 : W - 130, 6, 122, 32, 'Full screen', enterFullscreen, 'primary');
   }
   if (LAY.side === 'bottom' && S.mode !== 'play' && isTouch) {
     const mid = H + Math.min(180, (LAY.ch - H) / 2);
@@ -2214,8 +2344,12 @@ function drawScreen(dt) {
     bigText(NET.role === 'local' ? 'PAUSED' : 'MENU', 150, 56, '#ffd34d');
     if (NET.role !== 'local') { ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center'; ctx.fillText('The online game keeps going while this is open.', W / 2, 186); }
     button(W / 2 - 150, 210, 300, 64, 'Resume', () => { paused = false; }, 'primary');
-    button(W / 2 - 150, 290, 300, 64, NET.role === 'client' ? 'Leave the room' : NET.role === 'host' ? 'End match for everyone' : 'Quit to setup', leaveMatch, '');
-    if (document.fullscreenElement) button(W / 2 - 150, 370, 300, 64, 'Exit full screen', exitFullscreen, '');
+    const others = NET.role === 'host' && NET.conns.some(c => c.open && c.slot >= 0);
+    if (others) {
+      button(W / 2 - 150, 284, 300, 56, 'Leave (game keeps going)', () => { paused = false; leaveOnline('You left. The game goes on; tap Rejoin to come back.'); }, '');
+      button(W / 2 - 150, 350, 300, 56, 'End match for everyone', leaveMatch, '');
+    } else button(W / 2 - 150, 290, 300, 64, NET.role === 'client' ? 'Leave the room' : NET.role === 'host' ? 'End match for everyone' : 'Quit to setup', leaveMatch, '');
+    if (document.fullscreenElement) button(W / 2 - 150, others ? 416 : 370, 300, others ? 46 : 64, 'Exit full screen', exitFullscreen, '');
     ctx.font = '13px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Keyboard: Esc resumes, Q leaves.', W / 2, 470);
   } else if (S.mode === 'roundEnd' || S.mode === 'matchEnd') {
     ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, 0, W, H);
@@ -2315,6 +2449,7 @@ function frame(now) {
   clipWatch();
   requestAnimationFrame(frame);
 }
+{ const lr = lastRoom(); if (lr && (!NET.joinCode || NET.joinCode === lr.code)) { NET.joinCode = lr.code; NET.rejoinCode = lr.code; NET.rejoinSlot = lr.slot; } }   // offer Rejoin after an accidental exit
 requestAnimationFrame(frame);
 
 // small hook for automated tests

@@ -27,9 +27,9 @@ The start screen has two choices.
 4. Everyone else opens the link, or taps **Join a game** and types the code. The host plays seat 1 and each person who joins takes the next seat. The lobby lists everyone by name with their tank color, and names show above the tanks and in the health strip.
 5. The host picks how many **Bots** fill the empty seats, checks **Settings**, and taps **START**.
 
-The host's browser runs the game, so the host keeps the page open until the match ends. Anyone who joins after the start takes over a bot (or joins at the next round). If someone leaves, a bot takes over their tank. Online play goes through a small free Cloudflare Worker (in the `worker` folder), so it works across cities and on mobile data.
+The host's browser runs the game. Anyone who joins after the start takes over a bot (or joins at the next round). If someone leaves, a bot takes over their tank, and when they open the game again the start screen offers **Rejoin room** to get their own tank back. If the host leaves through the menu (**Leave, game keeps going**), the next player becomes the host and the match carries on; if the host's connection drops and doesn't come back within about 12 seconds, the next player takes over the same way. **End match for everyone** or **Close room** still ends it for all. Online play goes through a small free Cloudflare Worker (in the `worker` folder), so it works across cities and on mobile data.
 
-On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't fire at full power: its top power is 40 plus 60% of its health, so 100 at full health and 70 at half. The grey part of the power meter shows what's out of reach. When a shell is about to land near a tank, the game slows down for a moment so everyone sees it coming. Each tank's health bar and number sit just under it, and the strip under the top bar lists everyone's health. The last tank standing wins the round, and the player with the most round wins takes the match.
+On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't fire at full power: its top power matches its health (but never less than 10), so 100 at full health and 50 at half. The grey part of the power meter shows what's out of reach. When a shell is about to land near a tank, the game slows down for a moment so everyone sees it coming. Each tank's health bar and number sit just under it, and the strip under the top bar lists everyone's health. The last tank standing wins the round, and the player with the most round wins takes the match.
 
 ## Controls
 
@@ -92,6 +92,7 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Storm Rod | Lightning jumps to the three nearest tanks within reach | $130 | 0 |
 | Quake | Shakes a wide area so the ground drops away and tanks fall | $180 | 0 |
 | Pilot Rocket | You steer it left and right (hold Aim left or Aim right, or the arrow keys) for about 2.5 seconds until its fuel runs out | $200 | 0 |
+| Triple Nuke | Splits into three nuclear warheads at the top of its arc, which spread out as they fall | $320 | 0 |
 | Time Bomb | Lands, or sticks to a tank it hits, and goes off before the next player aims | $120 | 0 |
 | Shield | Soaks up 50 damage, switches on at the start of the next round; the S badge by the tank shows the points left | $120 | 0 |
 | Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
@@ -101,6 +102,8 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Rebound Spring | From the next round, the first enemy shell that hits your tank directly flies back toward the shooter; the R badge shows it's ready | $200 | 0 |
 
 ## Cash and the shop
+
+Every round starts with at least the starting kit: 3 Heavy Shells, a Mini Nuke, a Cluster Bomb, a Dirt Mound and a Dirt Digger (plus unlimited Light Shells). Anything you buy or saved comes on top of that.
 
 Damage is simple: a direct hit, or a blast within a tank's width, does the weapon's full damage, and it falls in a straight line to nothing at the edge of the blast. The health bar shows the part just lost before it drains away.
 
@@ -132,6 +135,15 @@ While the game is open, it asks the browser to keep the screen on, so phones don
 ## Privacy
 
 The page uses Cloudflare Web Analytics to count visits. It's privacy-friendly: it sets no cookies and doesn't track players across sites. The game itself collects nothing; settings stay on each device.
+
+## Suggestion box
+
+**Help & feedback** on the start screen opens the help panel, which starts with a Suggestion box. Each note becomes an issue on this repo, filed by the online rooms Worker, so no GitHub token is in the page. To switch it on, the Worker needs a secret named `GITHUB_TOKEN`:
+
+1. On GitHub, go to Settings > Developer settings > Personal access tokens > Fine-grained tokens and create a token for **only** the `crater-clash` repository, with **Issues: Read and write** and nothing else.
+2. In Cloudflare, open Workers & Pages > crater-clash > Settings > Variables and Secrets, add a **Secret** named `GITHUB_TOKEN` with that token, and deploy.
+
+Until then the box says it isn't switched on yet. Each device can send up to 5 notes an hour.
 
 ## Support the game
 
