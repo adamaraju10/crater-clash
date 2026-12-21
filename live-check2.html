@@ -29,8 +29,8 @@ let fail = 0, pass = 0; const ok = (c, m) => { log((c ? 'ok   ' : 'FAIL ') + m);
     ok(h.NET.joinCode === code, 'old host is offered Rejoin');
     h.joinRoom(); await until(() => h.NET.mySlot === 0 && a.S.slots[0].kind === 'human', 15000);
     ok(h.NET.role === 'client' && a.S.slots[0].kind === 'human', 'old host rejoined in seat 0');
-    const r = await fetch('https://crater-clash.nitesh-turaga.workers.dev/feedback', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ text: 'check' }) });
-    ok(r.status === 503 || r.status === 200, 'feedback endpoint answers (' + r.status + ')');
+    const r = await fetch('https://crater-clash.nitesh-turaga.workers.dev/feedback', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ text: 'ok' }) });
+    ok(r.status === 503 || r.status === 400, 'feedback endpoint answers (' + r.status + ')');
     log(fail ? 'FAILED ' + fail : 'PASS ' + pass);
   } catch (e) { log('ERROR', e && e.stack); }
 })();
