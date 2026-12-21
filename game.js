@@ -128,28 +128,28 @@ const PL = [['Ember', '#ff5a3c'], ['Cobalt', '#3f8ee8'], ['Sunny', '#f2c230'], [
 // start = ammo in the starting kit (-1 means unlimited). Stock carries over between rounds.
 const WEAPONS = [
   { id: 'light',   name: 'Light Shell',    kind: 'blast',   r: 20,  dmg: 30,  price: 0,   start: -1, color: '#ffe08a', desc: 'Unlimited basic shot' },
-  { id: 'heavy',   name: 'Heavy Shell',    kind: 'blast',   r: 32,  dmg: 48,  price: 40,  start: 3,  color: '#ffc04d', desc: 'A bigger, harder hit' },
-  { id: 'mini',    name: 'Mini Nuke',      kind: 'blast',   r: 55,  dmg: 62,  price: 120, start: 1,  color: '#9bff6b', desc: 'Wide blast', nuke: true },
-  { id: 'big',     name: 'Big Nuke',       kind: 'blast',   r: 88,  dmg: 80,  price: 250, start: 0,  color: '#6bffd8', desc: 'Huge blast', nuke: true },
-  { id: 'doom',    name: 'Doomsday Shell', kind: 'blast',   r: 145, dmg: 110, price: 500, start: 0,  color: '#ff4dd2', desc: 'The big one', nuke: true },
-  { id: 'cluster', name: 'Cluster Bomb',   kind: 'cluster', r: 20,  dmg: 24,  price: 100, start: 1,  color: '#ff9a3c', desc: 'Splits in 6 at the top of its arc' },
-  { id: 'bounce',  name: 'Bouncer',        kind: 'bounce',  r: 30,  dmg: 42,  price: 60,  start: 0,  color: '#7fd0ff', desc: 'Bounces 3 times, then blows' },
-  { id: 'roll',    name: 'Roller',         kind: 'roll',    r: 34,  dmg: 46,  price: 60,  start: 0,  color: '#c9c9c9', desc: 'Rolls downhill into dips' },
-  { id: 'fire',    name: 'Fire Bomb',      kind: 'fire',    r: 16,  dmg: 12,  price: 90,  start: 0,  color: '#ff6a2a', desc: 'Sets the ground on fire' },
-  { id: 'mound',   name: 'Dirt Mound',     kind: 'mound',   r: 60,  dmg: 0,   price: 40,  start: 1,  color: '#b07a4a', desc: 'Piles up a hill of dirt' },
-  { id: 'dig',     name: 'Dirt Digger',    kind: 'dig',     r: 70,  dmg: 6,   price: 40,  start: 1,  color: '#8a6440', desc: 'Scoops out a big hole' },
-  { id: 'seek',    name: 'Seeker',         kind: 'seek',    r: 28,  dmg: 44,  price: 150, start: 0,  color: '#ff5d7a', desc: 'Curves toward the nearest tank as it falls' },
-  { id: 'skip',    name: 'Skipper',        kind: 'skip',    r: 30,  dmg: 44,  price: 70,  start: 0,  color: '#4d7cff', desc: 'Skims along the ground, blows on the third hop' },
-  { id: 'drill',   name: 'Drill Bomb',     kind: 'drill',   r: 34,  dmg: 58,  price: 140, start: 0,  color: '#d9a066', desc: 'Burrows into the dirt, erupts under a tank' },
-  { id: 'acid',    name: 'Acid Rain',      kind: 'acid',    r: 95,  dmg: 7,   price: 160, start: 0,  color: '#b6ff3b', desc: 'A cloud that drips damage for three turns' },
-  { id: 'shove',   name: 'Shockwave',      kind: 'shove',   r: 20,  dmg: 14,  price: 80,  start: 0,  color: '#d8e0ff', desc: 'Small blast that shoves tanks sideways' },
-  { id: 'strike',  name: 'Sky Strike',     kind: 'strike',  r: 30,  dmg: 40,  price: 220, start: 0,  color: '#ff3b3b', desc: 'Marks a spot; three shells drop there next turn' },
-  { id: 'vortex',  name: 'Vortex',         kind: 'vortex',  r: 34,  dmg: 36,  price: 110, start: 0,  color: '#9d7bff', desc: 'Pulls nearby tanks together, then pops' },
-  { id: 'storm',   name: 'Storm Rod',      kind: 'storm',   r: 16,  dmg: 26,  price: 130, start: 0,  color: '#7ff0ff', desc: 'Lightning jumps to the 3 nearest tanks' },
-  { id: 'quake',   name: 'Quake',          kind: 'quake',   r: 220, dmg: 20,  price: 180, start: 0,  color: '#c98b4a', desc: 'Shakes the ground so tanks fall' },
-  { id: 'timer',   name: 'Time Bomb',      kind: 'timer',   r: 60,  dmg: 70,  price: 120, start: 0,  color: '#ffb02e', desc: 'Ticks, then a big blast next turn' },
-  { id: 'pilot',   name: 'Pilot Rocket',   kind: 'guided',  r: 30,  dmg: 50,  price: 200, start: 0,  color: '#ff8de0', desc: 'You steer it left and right while its fuel lasts' },
-  { id: 'triple',  name: 'Triple Nuke',    kind: 'triple',  r: 44,  dmg: 50,  price: 320, start: 0,  color: '#c8ff4d', desc: 'Splits into 3 nuclear warheads at the top', nuke: true },
+  { id: 'heavy',   name: 'Heavy Shell',    kind: 'blast',   r: 32,  dmg: 48,  price: 28,  start: 3,  color: '#ffc04d', desc: 'A bigger, harder hit' },
+  { id: 'mini',    name: 'Mini Nuke',      kind: 'blast',   r: 55,  dmg: 62,  price: 84,  start: 1,  color: '#9bff6b', desc: 'Wide blast', nuke: true },
+  { id: 'big',     name: 'Big Nuke',       kind: 'blast',   r: 88,  dmg: 80,  price: 175, start: 0,  color: '#6bffd8', desc: 'Huge blast', nuke: true },
+  { id: 'doom',    name: 'Doomsday Shell', kind: 'blast',   r: 145, dmg: 110, price: 350, start: 0,  color: '#ff4dd2', desc: 'The big one', nuke: true },
+  { id: 'cluster', name: 'Cluster Bomb',   kind: 'cluster', r: 20,  dmg: 24,  price: 70,  start: 1,  color: '#ff9a3c', desc: 'Splits in 6 at the top of its arc' },
+  { id: 'bounce',  name: 'Bouncer',        kind: 'bounce',  r: 30,  dmg: 42,  price: 42,  start: 0,  color: '#7fd0ff', desc: 'Bounces 3 times, then blows' },
+  { id: 'roll',    name: 'Roller',         kind: 'roll',    r: 34,  dmg: 46,  price: 42,  start: 0,  color: '#c9c9c9', desc: 'Rolls downhill into dips' },
+  { id: 'fire',    name: 'Fire Bomb',      kind: 'fire',    r: 16,  dmg: 12,  price: 63,  start: 0,  color: '#ff6a2a', desc: 'Sets the ground on fire' },
+  { id: 'mound',   name: 'Dirt Mound',     kind: 'mound',   r: 60,  dmg: 0,   price: 28,  start: 1,  color: '#b07a4a', desc: 'Piles up a hill of dirt' },
+  { id: 'dig',     name: 'Dirt Digger',    kind: 'dig',     r: 70,  dmg: 6,   price: 28,  start: 1,  color: '#8a6440', desc: 'Scoops out a big hole' },
+  { id: 'seek',    name: 'Seeker',         kind: 'seek',    r: 28,  dmg: 44,  price: 105, start: 0,  color: '#ff5d7a', desc: 'Curves toward the nearest tank as it falls' },
+  { id: 'skip',    name: 'Skipper',        kind: 'skip',    r: 30,  dmg: 44,  price: 49,  start: 0,  color: '#4d7cff', desc: 'Skims along the ground, blows on the third hop' },
+  { id: 'drill',   name: 'Drill Bomb',     kind: 'drill',   r: 34,  dmg: 58,  price: 98,  start: 0,  color: '#d9a066', desc: 'Burrows into the dirt, erupts under a tank' },
+  { id: 'acid',    name: 'Acid Rain',      kind: 'acid',    r: 95,  dmg: 7,   price: 112, start: 0,  color: '#b6ff3b', desc: 'A cloud that drips damage for three turns' },
+  { id: 'shove',   name: 'Shockwave',      kind: 'shove',   r: 20,  dmg: 14,  price: 56,  start: 0,  color: '#d8e0ff', desc: 'Small blast that shoves tanks sideways' },
+  { id: 'strike',  name: 'Sky Strike',     kind: 'strike',  r: 30,  dmg: 40,  price: 154, start: 0,  color: '#ff3b3b', desc: 'Marks a spot; three shells drop there next turn' },
+  { id: 'vortex',  name: 'Vortex',         kind: 'vortex',  r: 34,  dmg: 36,  price: 77,  start: 0,  color: '#9d7bff', desc: 'Pulls nearby tanks together, then pops' },
+  { id: 'storm',   name: 'Storm Rod',      kind: 'storm',   r: 16,  dmg: 26,  price: 91,  start: 0,  color: '#7ff0ff', desc: 'Lightning jumps to the 3 nearest tanks' },
+  { id: 'quake',   name: 'Quake',          kind: 'quake',   r: 220, dmg: 20,  price: 126, start: 0,  color: '#c98b4a', desc: 'Shakes the ground so tanks fall' },
+  { id: 'timer',   name: 'Time Bomb',      kind: 'timer',   r: 60,  dmg: 70,  price: 84,  start: 0,  color: '#ffb02e', desc: 'Ticks, then a big blast next turn' },
+  { id: 'pilot',   name: 'Pilot Rocket',   kind: 'guided',  r: 30,  dmg: 50,  price: 140, start: 0,  color: '#ff8de0', desc: 'You steer it left and right while its fuel lasts' },
+  { id: 'triple',  name: 'Triple Nuke',    kind: 'triple',  r: 44,  dmg: 50,  price: 224, start: 0,  color: '#c8ff4d', desc: 'Splits into 3 nuclear warheads at the top', nuke: true },
 ];
 const INFO = {"light": ["The basic shot. A small blast, and you never run out.", "Damage up to 30, small blast"], "heavy": ["A heavier shell with a bigger blast than the Light Shell.", "Damage up to 48, medium blast"], "mini": ["A small nuke. A wide blast that lights up the sky.", "Damage up to 62, wide blast"], "big": ["A big nuke. Clears out a huge crater and anything near it.", "Damage up to 80, huge blast"], "doom": ["The biggest blast in the game. Keep well clear of it yourself.", "Damage up to 110, enormous blast"], "cluster": ["Splits into 6 bomblets at the top of its arc, which rain down over an area.", "Up to 24 per bomblet"], "bounce": ["Bounces off the ground up to 3 times before it goes off. Good for reaching behind hills.", "Damage up to 42, medium blast"], "roll": ["Lands, then rolls downhill and blows up in a dip or against a tank.", "Damage up to 46, medium blast"], "fire": ["Splashes fire along the ground. Tanks standing in it keep burning for a few seconds.", "Small hit, then about 30 from the fire"], "mound": ["Piles a hill of dirt where it lands. Use it to bury a tank or build a wall.", "No damage"], "dig": ["Scoops out a big hole. Tanks above it drop in and can take fall damage.", "Light damage, big hole"], "seek": ["Flies like a normal shell, then steers toward the nearest tank on the way down.", "Damage up to 44, medium blast"], "skip": ["Skims low along the ground in two hops and goes off on the third touch.", "Damage up to 44, medium blast"], "drill": ["Burrows into the dirt where it lands and tunnels sideways, then erupts right under the first tank it reaches.", "Damage up to 58, medium blast"], "acid": ["Bursts into a cloud that drips acid on everything below it, now and on each of the next two turns.", "About 15 a turn to tanks under it"], "shove": ["A small blast with a big shockwave that pushes nearby tanks sideways, maybe off a ledge.", "Damage up to 14, plus any fall"], "strike": ["Marks the spot where it lands. Three shells drop on that spot before the next player aims.", "Up to 40 per shell"], "vortex": ["Pulls every nearby tank toward the spot where it lands, then pops in the middle of them.", "Damage up to 36 when it pops"], "storm": ["Lands with a crack, then lightning jumps to the three nearest tanks within reach.", "26 to each tank it reaches"], "quake": ["Shakes the ground over a wide area. The dirt drops away, so tanks fall and take damage.", "Up to 20, plus any fall"], "timer": ["Lands, or sticks to a tank it hits, and ticks. It goes off with a big blast before the next player aims.", "Damage up to 70, wide blast"]};
 INFO.pilot = ['A rocket you fly yourself. After you fire, hold Aim left or Aim right (or the arrow keys) to push it sideways for about 2.5 seconds, until the fuel bar runs out. Then it falls like a normal shell.', 'Damage up to 50, medium blast'];
@@ -184,8 +184,9 @@ const hasAmmo = n => n < 0 || n > 0;
 // ------------------------------------------------------------------ sound
 const sfx = (() => {
   let ac = null, master = null, nb = null, muted = false;
+  try { muted = localStorage.getItem('craterclash.sound') === 'off'; } catch (e) { /* ignore */ }   // the player's choice stays for next time
   function init() {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.3; master.connect(ac.destination); } catch (e) { ac = null; } }
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.3; master.connect(ac.destination); } catch (e) { ac = null; } }
     if (ac && ac.state === 'suspended') ac.resume();
   }
   function tone(f, d, type, v, f2) {
@@ -204,7 +205,12 @@ const sfx = (() => {
     s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + d);
   }
   return {
-    init, get muted() { return muted; }, toggle() { muted = !muted; },
+    init, get muted() { return muted; },
+    toggle() {
+      muted = !muted;
+      if (master) master.gain.value = muted ? 0 : 0.3;   // also silences anything already playing
+      try { localStorage.setItem('craterclash.sound', muted ? 'off' : 'on'); } catch (e) { /* ignore */ }
+    },
     fire() { tone(160, 0.18, 'sawtooth', 0.15, 60); noise(0.12, 0.2, 2000); },
     boom(r, nuke) { noise(nuke ? 1.6 : 0.5 + r / 120, nuke ? 0.9 : 0.6, nuke ? 2600 : 1600); tone(nuke ? 70 : 100, nuke ? 1.4 : 0.4, 'sine', 0.35, 30); },
     buy() { tone(660, 0.06, 'square', 0.1); setTimeout(() => tone(990, 0.08, 'square', 0.1), 60); },
@@ -1490,6 +1496,7 @@ function onKey(code) {
   } else if (paused && (S.mode === 'play' || S.mode === 'roundEnd' || S.mode === 'matchEnd')) {
     if (code === 'Escape' || code === 'KeyP' || code === 'Enter' || code === 'Space') paused = false;
     else if (code === 'KeyQ') leaveMatch();
+    else if (code === 'KeyM') sfx.toggle();
   } else if (S.mode === 'play') {
     if (code === 'Space' || code === 'Enter') doFire();
     else if (code === 'KeyG') doHelp();
@@ -1946,6 +1953,7 @@ function drawHome() {
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center';
   ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins, ? for how to play.', W / 2, rejoin ? 514 : 500);
   button(16, 532, 160, 30, 'Help & feedback', openAbout, '');   // opens the About / How to play panel
+  button(W / 2 - 70, 532, 140, 30, sfx.muted ? 'Sound: off' : 'Sound: on', () => sfx.toggle(), '');
   button(W - 176, 532, 160, 30, 'Tip the maker', () => { try { window.open(TIP_URL, '_blank', 'noopener'); } catch (e) { /* ignore */ } }, '');   // start screen only, never in a match
   menuFooter();
 }
@@ -2353,7 +2361,8 @@ function drawScreen(dt) {
       button(W / 2 - 150, 350, 300, 56, 'End match for everyone', leaveMatch, '');
     } else button(W / 2 - 150, 290, 300, 64, NET.role === 'client' ? 'Leave the room' : NET.role === 'host' ? 'End match for everyone' : 'Quit to setup', leaveMatch, '');
     if (document.fullscreenElement) button(W / 2 - 150, others ? 416 : 370, 300, others ? 46 : 64, 'Exit full screen', exitFullscreen, '');
-    ctx.font = '13px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Keyboard: Esc resumes, Q leaves.', W / 2, 470);
+    ctx.font = '13px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Keyboard: Esc resumes, Q leaves, M turns sound on or off.', W / 2, 482);
+    button(W / 2 - 110, 498, 220, 44, sfx.muted ? 'Sound: off' : 'Sound: on', () => sfx.toggle(), '');
   } else if (S.mode === 'roundEnd' || S.mode === 'matchEnd') {
     ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, 0, W, H);
     const host = NET.role !== 'client';

@@ -44,7 +44,7 @@ On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't 
 - **Trade (in the shop):** T
 - **Weapon details:** I, or tap the weapon's name
 - **Menu (pause, quit, leave a room, exit full screen):** Esc, or the Menu button at the top left
-- **Sound on or off:** M
+- **Sound on or off:** M, or the **Sound** button on the start screen and in the Menu. The game remembers your choice.
 
 **Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +** and **Power -** buttons on the left, and **Prev weapon**, **Next weapon** and one big **FIRE** button on the right. You can also drag from your tank to aim. **Aim help** sits above the controls, and while your Pilot Rocket flies, the aim buttons become **Steer left** and **Steer right**. The **Menu** button at the top left lets you quit the match, leave an online room or exit full screen. Tap the weapon's name for what it does. On Android, the game goes full screen when you tap Play, Host or Join, and a **Full screen** button sits next to **Menu** if you leave it. Held upright, the game asks you to turn the phone sideways.
 
@@ -72,28 +72,28 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Weapon | What it does | Shop price | You start with |
 |---|---|---|---|
 | Light Shell | Basic shot | free | unlimited |
-| Heavy Shell | A bigger, harder hit | $40 | 3 |
-| Mini Nuke | Wide blast | $120 | 1 |
-| Big Nuke | Huge blast | $250 | 0 |
-| Doomsday Shell | The big one | $500 | 0 |
-| Cluster Bomb | Splits into 6 at the top of its arc | $100 | 1 |
-| Bouncer | Bounces 3 times, then blows | $60 | 0 |
-| Roller | Rolls downhill into dips | $60 | 0 |
-| Fire Bomb | Sets the ground on fire | $90 | 0 |
-| Dirt Mound | Piles up a hill of dirt | $40 | 1 |
-| Dirt Digger | Scoops out a big hole | $40 | 1 |
-| Seeker | Curves toward the nearest tank as it falls | $150 | 0 |
-| Skipper | Skims along the ground and blows on the third hop | $70 | 0 |
-| Drill Bomb | Burrows through the dirt and erupts under a tank | $140 | 0 |
-| Acid Rain | A cloud that drips damage below it now and for the next two turns | $160 | 0 |
-| Shockwave | Small blast that shoves nearby tanks sideways, maybe off a ledge | $80 | 0 |
-| Sky Strike | Marks a spot; three shells drop on it before the next player aims | $220 | 0 |
-| Vortex | Pulls nearby tanks toward where it lands, then pops in the middle of them | $110 | 0 |
-| Storm Rod | Lightning jumps to the three nearest tanks within reach | $130 | 0 |
-| Quake | Shakes a wide area so the ground drops away and tanks fall | $180 | 0 |
-| Pilot Rocket | You steer it left and right (hold Aim left or Aim right, or the arrow keys) for about 2.5 seconds until its fuel runs out | $200 | 0 |
-| Triple Nuke | Splits into three nuclear warheads at the top of its arc, which spread out as they fall | $320 | 0 |
-| Time Bomb | Lands, or sticks to a tank it hits, and goes off before the next player aims | $120 | 0 |
+| Heavy Shell | A bigger, harder hit | $28 | 3 |
+| Mini Nuke | Wide blast | $84 | 1 |
+| Big Nuke | Huge blast | $175 | 0 |
+| Doomsday Shell | The big one | $350 | 0 |
+| Cluster Bomb | Splits into 6 at the top of its arc | $70 | 1 |
+| Bouncer | Bounces 3 times, then blows | $42 | 0 |
+| Roller | Rolls downhill into dips | $42 | 0 |
+| Fire Bomb | Sets the ground on fire | $63 | 0 |
+| Dirt Mound | Piles up a hill of dirt | $28 | 1 |
+| Dirt Digger | Scoops out a big hole | $28 | 1 |
+| Seeker | Curves toward the nearest tank as it falls | $105 | 0 |
+| Skipper | Skims along the ground and blows on the third hop | $49 | 0 |
+| Drill Bomb | Burrows through the dirt and erupts under a tank | $98 | 0 |
+| Acid Rain | A cloud that drips damage below it now and for the next two turns | $112 | 0 |
+| Shockwave | Small blast that shoves nearby tanks sideways, maybe off a ledge | $56 | 0 |
+| Sky Strike | Marks a spot; three shells drop on it before the next player aims | $154 | 0 |
+| Vortex | Pulls nearby tanks toward where it lands, then pops in the middle of them | $77 | 0 |
+| Storm Rod | Lightning jumps to the three nearest tanks within reach | $91 | 0 |
+| Quake | Shakes a wide area so the ground drops away and tanks fall | $126 | 0 |
+| Pilot Rocket | You steer it left and right (hold Aim left or Aim right, or the arrow keys) for about 2.5 seconds until its fuel runs out | $140 | 0 |
+| Triple Nuke | Splits into three nuclear warheads at the top of its arc, which spread out as they fall | $224 | 0 |
+| Time Bomb | Lands, or sticks to a tank it hits, and goes off before the next player aims | $84 | 0 |
 | Shield | Soaks up 50 damage, switches on at the start of the next round; the S badge by the tank shows the points left | $120 | 0 |
 | Parachute | Opens by itself and stops damage from one fall | $60 | 0 |
 | Deflector | A force field from the next round that pushes enemy shells away so they land off to the side; uses one charge per enemy shot it turns (a Cluster Bomb counts as one), wears out after 3, and Big Nukes and Doomsday Shells partly punch through; the D badge shows the charges left | $180 | 0 |
