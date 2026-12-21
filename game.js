@@ -491,7 +491,7 @@ function clientConnect(code, fresh) {
 }
 function askJoin() {
   if (!needName()) return;
-  if (NET.joinCode) { joinRoom(); return; }
+  if (NET.joinCode && NET.joinCode !== NET.rejoinCode) { joinRoom(); return; }   // a saved room has its own Rejoin button
   let c = null; try { c = window.prompt('Room code?'); } catch (e) { /* ignore */ }
   if (c) { NET.joinCode = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (NET.joinCode) joinRoom(); }
 }
@@ -1937,11 +1937,14 @@ function drawHome() {
   ctx.font = '13px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.fillText('Everyone plays on their own phone or laptop. Type your name, then host or join.', W / 2, 326);
   ctx.textAlign = 'right'; ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#d8cfc4'; ctx.fillText('Your name', W / 2 - 160, 364);
   nameSpot = [W / 2 - 150, 340, 300, 38];
-  button(W / 2 - 230, 392, 220, 76, 'Host a game', hostRoom, '');
-  if (NET.joinCode) button(W / 2 + 10, 392, 220, 76, (NET.rejoinCode === NET.joinCode ? 'Rejoin room ' : 'Join room ') + NET.joinCode, joinRoom, 'primary');
-  else button(W / 2 + 10, 392, 220, 76, 'Join a game', askJoin, '');
+  const rejoin = NET.joinCode && NET.rejoinCode === NET.joinCode;   // a saved room to go back to; still let them join a different one
+  const bh = rejoin ? 58 : 76;
+  button(W / 2 - 230, 392, 220, bh, 'Host a game', hostRoom, '');
+  if (NET.joinCode && !rejoin) button(W / 2 + 10, 392, 220, bh, 'Join room ' + NET.joinCode, joinRoom, 'primary');
+  else button(W / 2 + 10, 392, 220, bh, 'Join a game', askJoin, '');
+  if (rejoin) button(W / 2 - 150, 458, 300, 36, 'Rejoin room ' + NET.joinCode, joinRoom, 'primary');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center';
-  ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins, ? for how to play.', W / 2, 500);
+  ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins, ? for how to play.', W / 2, rejoin ? 514 : 500);
   button(16, 532, 160, 30, 'Help & feedback', openAbout, '');   // opens the About / How to play panel
   button(W - 176, 532, 160, 30, 'Tip the maker', () => { try { window.open(TIP_URL, '_blank', 'noopener'); } catch (e) { /* ignore */ } }, '');   // start screen only, never in a match
   menuFooter();
