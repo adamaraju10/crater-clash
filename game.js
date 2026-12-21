@@ -2294,8 +2294,8 @@ function drawExtras() {
   // full screen helps on phones; iPhones don't allow it for web pages, so the button only shows where it works
   if (S.mode === 'menu' && !showSettings && document.fullscreenElement) button(W - 150, 8, 142, 32, 'Exit full screen', exitFullscreen, '');
   else if (isTouch && S.mode === 'menu' && !showSettings && document.fullscreenEnabled && !document.fullscreenElement) button(W - 130, 8, 122, 32, 'Full screen', enterFullscreen, '');
-  else if (isTouch && S.mode !== 'menu' && !paused && document.fullscreenEnabled && !document.fullscreenElement) {   // kicked out mid-game (a notification, the share sheet, the back gesture)
-    button(S.mode === 'play' ? W / 2 + 70 : W - 130, 6, 122, 32, 'Full screen', enterFullscreen, 'primary');
+  else if (isTouch && S.mode !== 'menu' && S.mode !== 'play' && !paused && document.fullscreenEnabled && !document.fullscreenElement) {   // kicked out between rounds (in play the top bar has its own button)
+    button(W / 2 - 61, 8, 122, 32, 'Full screen', enterFullscreen, 'primary');
   }
   if (LAY.side === 'bottom' && S.mode !== 'play' && isTouch) {
     const mid = H + Math.min(180, (LAY.ch - H) / 2);
