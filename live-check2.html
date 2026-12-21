@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Crater Clash live check 2</title>
+<style>body{margin:0;background:#000;color:#eee;font:13px monospace}iframe{width:420px;height:280px;border:1px solid #444}#log{white-space:pre-wrap}</style></head>
+<body><iframe id="a"></iframe><iframe id="b"></iframe><iframe id="c"></iframe><div id="log">starting...</div>
+<script>
+// Temporary page: host + 2 players on the real rooms server; the host leaves, the next player takes over, the old host rejoins.
+const log = (...a) => { document.getElementById('log').textContent += '\n' + a.join(' '); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const F = ['a', 'b', 'c'].map(id => document.getElementById(id));
+const load = (f, src) => new Promise(r => { f.onload = r; f.src = src; });
+const typeName = (f, n) => { const box = f.contentDocument.querySelector('input'); box.value = n; box.dispatchEvent(new Event('input')); };
+const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await sleep(100); } return false; };
+let fail = 0, pass = 0; const ok = (c, m) => { log((c ? 'ok   ' : 'FAIL ') + m); c ? pass++ : fail++; };
+(async () => {
+  try {
+    await load(F[0], 'index.html?t=' + Date.now()); await sleep(500);
+    const h = F[0].contentWindow.CC; typeName(F[0], 'Hosty'); h.hostRoom(); await until(() => h.NET.code);
+    const code = h.NET.code; ok(!!code, 'room ' + code);
+    const g = [];
+    for (const [k, n] of [[1, 'Ann'], [2, 'Bo']]) { await load(F[k], 'index.html?room=' + code + '&t=' + Date.now()); await sleep(500); const c = F[k].contentWindow.CC; typeName(F[k], n); c.joinRoom(); await until(() => c.NET.mySlot >= 0); g.push(c); }
+    const [a, b] = g; ok(a.NET.mySlot >= 0 && b.NET.mySlot >= 0, 'two players joined');
+    h.setBots(1); h.startOnline(); await until(() => a.mode === 'play' && b.mode === 'play');
+    h.S.stock[a.NET.mySlot].cash = 555; await sleep(500);
+    h.leaveOnline('left'); await until(() => a.NET.role === 'host', 15000);
+    ok(a.NET.role === 'host' && a.mode === 'play', 'Ann took over as host, match still on');
+    await until(() => b.NET.status.indexOf('Joined') === 0, 8000);
+    ok(b.NET.role === 'client' && a.S.slots[b.NET.mySlot].kind === 'human' && a.S.slots[b.NET.mySlot].owner !== 'away', 'Bo reattached to the new host');
+    ok(a.S.stock[a.NET.mySlot].cash === 555, 'cash carried over');
+    ok(h.NET.joinCode === code, 'old host is offered Rejoin');
+    h.joinRoom(); await until(() => h.NET.mySlot === 0 && a.S.slots[0].kind === 'human', 15000);
+    ok(h.NET.role === 'client' && a.S.slots[0].kind === 'human', 'old host rejoined in seat 0');
+    const r = await fetch('https://crater-clash.nitesh-turaga.workers.dev/feedback', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ text: 'check' }) });
+    ok(r.status === 503 || r.status === 200, 'feedback endpoint answers (' + r.status + ')');
+    log(fail ? 'FAILED ' + fail : 'PASS ' + pass);
+  } catch (e) { log('ERROR', e && e.stack); }
+})();
+</script></body></html>
