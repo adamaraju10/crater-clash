@@ -29,7 +29,7 @@ The start screen has two choices.
 
 The host's browser runs the game. Anyone who joins after the start takes over a bot (or joins at the next round). If someone leaves, a bot takes over their tank, and when they open the game again the start screen offers **Rejoin room** to get their own tank back. If the host leaves through the menu (**Leave, game keeps going**), the next player becomes the host and the match carries on; if the host's connection drops and doesn't come back within about 12 seconds, the next player takes over the same way. **End match for everyone** or **Close room** still ends it for all. Online play goes through a small free Cloudflare Worker (in the `worker` folder), so it works across cities and on mobile data.
 
-On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't fire at full power: the more damage it takes, the shorter its shots get. Top power is 100 at full health, 81 at 75, 59 at half health and 35 at a quarter, and never below 30, so a half-health tank can't shoot across the screen and a badly hurt tank can only hit tanks near it. The grey part of the power meter shows what's out of reach. When a shell is about to land near a tank, the game slows down for a moment so everyone sees it coming. Each tank's health bar and number sit just under it, and the strip under the top bar lists everyone's health. The last tank standing wins the round, and the player with the most round wins takes the match.
+On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't fire at full power: the more damage it takes, the shorter its shots get. Top power equals health, one to one, so 50 health means 50 power: a half-health tank reaches under half the screen and a badly hurt tank can only hit tanks right next to it. The grey part of the power meter shows what's out of reach. When a shell is about to land near a tank, the game slows down for a moment so everyone sees it coming. Each tank's health bar and number sit just under it, and the strip under the top bar lists everyone's health. The last tank standing wins the round, and the player with the most round wins takes the match.
 
 ## Controls
 
@@ -47,6 +47,8 @@ On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't 
 - **Sound on or off:** M, or the **Sound** button at the top left of the start screen or in the Menu. The game remembers your choice.
 
 **Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +** and **Power -** buttons on the left, and **Prev weapon**, **Next weapon** and one big **FIRE** button on the right. You can also drag from your tank to aim. **Aim help** sits above the controls, and while your Pilot Rocket flies, the aim buttons become **Steer left** and **Steer right**. The **Menu** button at the top left lets you quit the match, leave an online room or exit full screen. Tap the weapon's name for what it does. On Android, the game goes full screen when you tap Play, Host or Join, and a **Full screen** button sits next to **Menu** if you leave it. Held upright, the game asks you to turn the phone sideways.
+
+**Full screen:** tap **Full screen** on the start screen. Some in-app browsers (for example when you open the link inside a chat app) can't go full screen; the game then says so, and opening the link in Chrome or adding it to your home screen works instead.
 
 **Add it to your home screen** so it opens like an app, full screen and sideways. Android Chrome: open the game, tap the three-dot menu, then **Add to Home screen** (or **Install app**). iPhone Safari: tap the Share button, then **Add to Home Screen**.
 
@@ -73,15 +75,15 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 |---|---|---|---|
 | Light Shell | Basic shot | free | unlimited |
 | Heavy Shell | A bigger, harder hit | $28 | 3 |
-| Mini Nuke | Wide blast | $84 | 1 |
+| Mini Nuke | Wide blast | $84 | 0 |
 | Big Nuke | Huge blast | $175 | 0 |
 | Doomsday Shell | The big one | $350 | 0 |
-| Cluster Bomb | Splits into 6 at the top of its arc | $70 | 1 |
+| Cluster Bomb | Splits into 6 at the top of its arc | $70 | 0 |
 | Bouncer | Bounces 3 times, then blows | $42 | 0 |
 | Roller | Rolls downhill into dips | $42 | 0 |
 | Fire Bomb | Sets the ground on fire | $63 | 0 |
 | Dirt Mound | Piles up a hill of dirt | $28 | 1 |
-| Dirt Digger | Scoops out a big hole | $28 | 1 |
+| Dirt Digger | Scoops out a big hole | $28 | 0 |
 | Seeker | Curves toward the nearest tank as it falls | $105 | 0 |
 | Skipper | Skims along the ground and blows on the third hop | $49 | 0 |
 | Drill Bomb | Burrows through the dirt and erupts under a tank | $98 | 0 |
@@ -100,10 +102,11 @@ Press **Settings (S)** on the setup screen. Open it from the one-device setup or
 | Blast Plating | From the next round, every blast that reaches your tank does a third less damage, until the plating has saved 45; the P badge shows what's left | $105 | 0 |
 | Heat Coat | For the next round, fire, Acid Rain and Storm Rod lightning do no damage; the H badge shows it's on | $63 | 0 |
 | Rebound Spring | From the next round, the first enemy shell that hits your tank directly flies back toward the shooter; the R badge shows it's ready | $140 | 0 |
+| Aim Sight | For the whole next round, a dotted line shows where each of your shots will go, all the way to where it lands, with wind, gravity and wall bounces counted. Only you see it, and it does not use up your free Aim helps | $100 | 0 |
 
 ## Cash and the shop
 
-Every round starts with at least the starting kit: 3 Heavy Shells, a Mini Nuke, a Cluster Bomb, a Dirt Mound and a Dirt Digger (plus unlimited Light Shells). Anything you buy or saved comes on top of that.
+Every round starts with at least the starting kit: 3 Heavy Shells and a Dirt Mound (plus unlimited Light Shells). Anything you buy or saved comes on top of that.
 
 Damage is simple: a direct hit, or a blast within a tank's width, does the weapon's full damage, and it falls in a straight line to nothing at the edge of the blast. The health bar shows the part just lost before it drains away.
 
@@ -120,7 +123,8 @@ The game cheers big moments with a line on screen: direct hits, knockouts, hitti
 - Tanks fall when the ground under them is blown away. A long fall hurts unless you have a parachute.
 - With Bounce on, a shot that misses can come back off a wall or the ceiling, toward you as well as your enemies.
 - Ramp up with Heavy Shells and save the nukes for when tanks are bunched together.
-- **Aim help:** tap **Aim help** (or press G) on your turn to see a dotted line along the first half of your shot, wind and gravity included. Each player gets 2 uses per game, then the button greys out until the next game. Bots never use it.
+- **Aim help:** tap **Aim help** (or press G) on your turn to see a dotted line along the first half of your shot, wind and gravity included. Each player gets 2 uses per game, then the button greys out until the next game. For more, buy an **Aim Sight** in the shop ($100): it shows your whole shot path, landing spot included, for the whole next round. Bots never use either.
+- **Reactions:** tap the smiley at the top right of the battlefield and pick an emoji. It floats up by your tank for everyone to see, online too. On one device, pick who is reacting under the emojis. On a keyboard, 1 to 6 send them.
 - **Sudden death:** if nobody gets hurt for a few turns (hurt tanks can't fire far), everyone can fire at full power. A round that runs past 90 turns ends, and the tank with the most health wins it.
 - **Clip last shot:** after a shot lands, tap **Clip last shot** for a short video of it, slow motion included. On phones it opens the share sheet (for example, to send it on WhatsApp), and on laptops it saves the video to your downloads. Each device records its own screen, and nothing is uploaded.
 

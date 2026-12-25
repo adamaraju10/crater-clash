@@ -129,15 +129,15 @@ const PL = [['Ember', '#ff5a3c'], ['Cobalt', '#3f8ee8'], ['Sunny', '#f2c230'], [
 const WEAPONS = [
   { id: 'light',   name: 'Light Shell',    kind: 'blast',   r: 20,  dmg: 30,  price: 0,   start: -1, color: '#ffe08a', desc: 'Unlimited basic shot' },
   { id: 'heavy',   name: 'Heavy Shell',    kind: 'blast',   r: 32,  dmg: 48,  price: 28,  start: 3,  color: '#ffc04d', desc: 'A bigger, harder hit' },
-  { id: 'mini',    name: 'Mini Nuke',      kind: 'blast',   r: 55,  dmg: 62,  price: 84,  start: 1,  color: '#9bff6b', desc: 'Wide blast', nuke: true },
+  { id: 'mini',    name: 'Mini Nuke',      kind: 'blast',   r: 55,  dmg: 62,  price: 84,  start: 0,  color: '#9bff6b', desc: 'Wide blast', nuke: true },
   { id: 'big',     name: 'Big Nuke',       kind: 'blast',   r: 88,  dmg: 80,  price: 175, start: 0,  color: '#6bffd8', desc: 'Huge blast', nuke: true },
   { id: 'doom',    name: 'Doomsday Shell', kind: 'blast',   r: 145, dmg: 110, price: 350, start: 0,  color: '#ff4dd2', desc: 'The big one', nuke: true },
-  { id: 'cluster', name: 'Cluster Bomb',   kind: 'cluster', r: 20,  dmg: 24,  price: 70,  start: 1,  color: '#ff9a3c', desc: 'Splits in 6 at the top of its arc' },
+  { id: 'cluster', name: 'Cluster Bomb',   kind: 'cluster', r: 20,  dmg: 24,  price: 70,  start: 0,  color: '#ff9a3c', desc: 'Splits in 6 at the top of its arc' },
   { id: 'bounce',  name: 'Bouncer',        kind: 'bounce',  r: 30,  dmg: 42,  price: 42,  start: 0,  color: '#7fd0ff', desc: 'Bounces 3 times, then blows' },
   { id: 'roll',    name: 'Roller',         kind: 'roll',    r: 34,  dmg: 46,  price: 42,  start: 0,  color: '#c9c9c9', desc: 'Rolls downhill into dips' },
   { id: 'fire',    name: 'Fire Bomb',      kind: 'fire',    r: 16,  dmg: 12,  price: 63,  start: 0,  color: '#ff6a2a', desc: 'Sets the ground on fire' },
   { id: 'mound',   name: 'Dirt Mound',     kind: 'mound',   r: 60,  dmg: 0,   price: 28,  start: 1,  color: '#b07a4a', desc: 'Piles up a hill of dirt' },
-  { id: 'dig',     name: 'Dirt Digger',    kind: 'dig',     r: 70,  dmg: 6,   price: 28,  start: 1,  color: '#8a6440', desc: 'Scoops out a big hole' },
+  { id: 'dig',     name: 'Dirt Digger',    kind: 'dig',     r: 70,  dmg: 6,   price: 28,  start: 0,  color: '#8a6440', desc: 'Scoops out a big hole' },
   { id: 'seek',    name: 'Seeker',         kind: 'seek',    r: 28,  dmg: 44,  price: 105, start: 0,  color: '#ff5d7a', desc: 'Curves toward the nearest tank as it falls' },
   { id: 'skip',    name: 'Skipper',        kind: 'skip',    r: 30,  dmg: 44,  price: 49,  start: 0,  color: '#4d7cff', desc: 'Skims along the ground, blows on the third hop' },
   { id: 'drill',   name: 'Drill Bomb',     kind: 'drill',   r: 34,  dmg: 58,  price: 98,  start: 0,  color: '#d9a066', desc: 'Burrows into the dirt, erupts under a tank' },
@@ -164,20 +164,21 @@ const ITEMS = [{ id: 'shield', name: 'Shield', price: 84, desc: 'Soaks up 50 dam
                { id: 'deflect', name: 'Deflector', price: 126, desc: 'Field that bends shells away, 3 times' },
                { id: 'plate', name: 'Blast Plating', price: 105, desc: 'Cuts blast damage by a third, up to 45' },
                { id: 'coat', name: 'Heat Coat', price: 63, desc: 'No fire, acid or lightning damage for a round' },
-               { id: 'rebound', name: 'Rebound Spring', price: 140, desc: 'Sends the first direct hit back' }];
-const ITEM_FIELD = { shield: 'shields', chute: 'chutes', deflect: 'deflects', plate: 'plates', coat: 'coats', rebound: 'rebounds' };
+               { id: 'rebound', name: 'Rebound Spring', price: 140, desc: 'Sends the first direct hit back' },
+               { id: 'sight', name: 'Aim Sight', price: 100, desc: 'Shows your whole shot path, all next round' }];
+const ITEM_FIELD = { shield: 'shields', chute: 'chutes', deflect: 'deflects', plate: 'plates', coat: 'coats', rebound: 'rebounds', sight: 'sights' };
 INFO.shield = ['A force field that switches on at the start of the next round and soaks up the first 50 damage.', 'Blocks 50 damage'];
 INFO.chute = ['Opens by itself when your tank falls, so the fall does no damage. One use each.', 'Stops one fall'];
 INFO.deflect = ['A force field that switches on at the start of the next round and pushes incoming enemy shells away, so they land off to the side. It weakens with each shell and wears out after 3. Big Nukes and Doomsday Shells are only partly turned aside.', 'Turns away 3 shells'];
 INFO.plate = ['Armor plates that switch on at the start of the next round. Every blast that reaches your tank does a third less damage, until the plating has saved 45 points. The P by your tank shows what is left.', 'Saves up to 45 blast damage'];
 INFO.coat = ['A heat-proof coat that switches on at the start of the next round and lasts the whole round. Fire, Acid Rain and Storm Rod lightning do no damage to you. The H by your tank shows it is on.', 'Blocks fire, acid and lightning'];
+INFO.sight = ['For the whole next round, a dotted line shows where every shot of yours will go, all the way to where it lands, with wind, gravity and wall bounces counted. Only you see it. It does not use up your 2 free Aim helps, and bots never buy it.', 'Full aim line for a round'];
 INFO.rebound = ['A spring that switches on at the start of the next round. The first enemy shell that hits your tank directly bounces back the way it came, as your shell now. Rolling and tunnelling shells and Time Bombs are not bounced. The R by your tank shows it is ready.', 'Bounces back one direct hit'];
 const DEFLECT_R = 80;
 const AIM_HELP_PER_GAME = 2;   // dotted path for the first half of the shot, at most twice per player per game
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
-// a hurt tank can't shoot as far: its reach shrinks faster than its health. Top power is 100 x (health/100) to the
-// power 0.75 (81 at 75 health, 59 at half, 35 at a quarter), never under 30
-const maxPow = t => t ? S.sudden ? 100 : clamp(Math.round(100 * Math.pow(Math.max(0, Math.ceil(t.hp)) / 100, 0.75)), 30, 100) : 100;   // reach (which grows with power squared) follows health; from the health number shown, so every screen agrees
+// a hurt tank can't shoot as hard: top power equals its health, one to one (5 is the lowest power anyone can set)
+const maxPow = t => t ? S.sudden ? 100 : clamp(Math.ceil(t.hp), 5, 100) : 100;   // reach (which grows with power squared) follows health; from the health number shown, so every screen agrees
 const SHOP = WEAPONS.slice(1).map((w, k) => ({ type: 'w', wi: k + 1, id: w.id, name: w.name, price: w.price, desc: w.desc }))
   .concat(ITEMS.map(it => ({ type: 'i', id: it.id, name: it.name, price: it.price, desc: it.desc })));
 const hasAmmo = n => n < 0 || n > 0;
@@ -232,7 +233,7 @@ const S = {
   surf: new Float32Array(W), terrV: 0,
   tanks: [], stock: [], proj: [], booms: [], flames: [], clouds: [], marks: [], timers: [], bolts: [], pops: [], texts: [], slow: 1, slowBudget: 0, hitKeys: [], callout: null, curWeapon: null, shotKills: 0, selfHitShot: false,
   shopPending: [], roundWinner: -1, matchWinner: -1, flash: 0,
-  nextId: 1, waitT: 0, endT: 0, bot: null,
+  nextId: 1, waitT: 0, endT: 0, bot: null, reacts: [],
 };
 let paused = false, showSettings = false;
 const BOT_LEVELS = ['easy', 'normal', 'hard'];
@@ -451,6 +452,7 @@ function hostMsg(slot, d) {
     if (fin(d.wi) && d.wi >= 0 && d.wi < WEAPONS.length && hasAmmo(S.stock[slot].ammo[d.wi])) t.wi = d.wi | 0;
     if (d.t === 'fire') fire(t);
   } else if (d.t === 'help' && myTurn) useHelp(t);
+  else if (d.t === 'react' && fin(d.e)) react(slot, d.e | 0);
   else if (d.t === 'steer' && S.mode === 'play' && fin(d.d) && S.proj.some(p => p.w.kind === 'guided' && p.fuel > 0 && p.owner && p.owner.i === slot)) { S.steer = clamp(d.d | 0, -1, 1); S.steerSlot = slot; }
   else if (d.t === 'offer' && d.give && typeof d.give.id === 'string') offerTrade(slot, d.to | 0, d.give, d.get);
   else if (d.t === 'answer') answerTrade(slot, !!d.yes);
@@ -606,8 +608,8 @@ function packState(withSurf) {
   return {
     mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase,
     slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
-    tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, dflash: t.dflash > 0 ? 1 : 0 })),
-    stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
+    tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, sight: t.sight ? 1 : 0, dflash: t.dflash > 0 ? 1 : 0 })),
+    stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, sights: st.sights || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
     helpTurn: S.helpTurn, botLevel: S.botLevel, hk: NET.role === 'host' ? NET.hostKey : undefined, sudden: !!S.sudden, trade: S.trade, tradeNote: S.tradeNote,
     proj: S.proj.map(p => p.w.kind === 'guided' ? { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind, f: Math.round(p.fuel * 10) / 10, o: p.owner ? p.owner.i : -1 } : { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind }),
     booms: S.booms.map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), r: b.r, t: r1(b.t * 10) / 10, dur: b.dur, nuke: b.nuke, color: b.color, kill: b.kill, ring: b.ring, swirl: b.swirl, quake: b.quake })),
@@ -619,13 +621,14 @@ function packState(withSurf) {
     slow: Math.round(S.slow * 100) / 100,
     callout: S.callout && S.callout.life > 0 ? { t: S.callout.t, life: r1(S.callout.life), c: S.callout.c } : null,
     texts: S.texts.map(t => ({ x: t.x | 0, y: t.y | 0, t: t.t, c: t.c, life: r1(t.life), big: t.big })),
+    reacts: (S.reacts || []).map(r => ({ id: r.id, i: r.i, e: r.e, life: r1(r.life) })),
     shopPending: S.shopPending, roundWinner: S.roundWinner, matchWinner: S.matchWinner, flash: r1(S.flash), terrV: S.terrV,
     surf: withSurf ? Array.from(S.surf, v => Math.round(v)) : undefined,
   };
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'reacts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -684,7 +687,7 @@ function addDirt(cx, cy, r) {
 }
 
 // ------------------------------------------------------------------ match flow (host)
-function newStock() { return { cash: 0, ammo: WEAPONS.map(w => w.start), shields: 0, chutes: 0, deflects: 0, plates: 0, coats: 0, rebounds: 0, aimHelp: AIM_HELP_PER_GAME, wins: 0, kills: 0, dmg: 0, earn: 0 }; }
+function newStock() { return { cash: 0, ammo: WEAPONS.map(w => w.start), shields: 0, chutes: 0, deflects: 0, plates: 0, coats: 0, rebounds: 0, sights: 0, aimHelp: AIM_HELP_PER_GAME, wins: 0, kills: 0, dmg: 0, earn: 0 }; }
 function activeSlots() { return S.slots.map((s, i) => s.kind !== 'off' ? i : -1).filter(i => i >= 0); }
 // Match counter: the host (or the one device) tells the rooms Worker that a match started or finished,
 // with only how many people and bots played. No names, no ids. If it fails, nothing waits for it.
@@ -716,8 +719,8 @@ function startRound() {
     let m = 0; for (let d = -12; d <= 12; d++) m += S.surf[clamp(x + d, 0, W - 1)]; m /= 25;
     for (let d = -12; d <= 12; d++) S.surf[clamp(x + d, 0, W - 1)] = m;
     const st = S.stock[i]; let shield = 0, deflect = 0, plate = 0, coat = 0, rebound = 0; if (st.shields > 0) { st.shields--; shield = 50; } if (st.deflects > 0) { st.deflects--; deflect = 3; }
-    if (st.plates > 0) { st.plates--; plate = 45; } if (st.coats > 0) { st.coats--; coat = 1; } if (st.rebounds > 0) { st.rebounds--; rebound = 1; }
-    return { i, x, y: m, hp: 100, ang: x < W / 2 ? 60 : 120, pow: 55, wi: 0, alive: true, shield, deflect, plate, coat, rebound, chuteOpen: false, falling: false, fallV: 0, fallFrom: 0, rdmg: 0, rkills: 0, rbonus: 0, burn: 0, mem: {} };
+    if (st.plates > 0) { st.plates--; plate = 45; } if (st.coats > 0) { st.coats--; coat = 1; } if (st.rebounds > 0) { st.rebounds--; rebound = 1; } let sight = 0; if (st.sights > 0) { st.sights--; sight = 1; }
+    return { i, x, y: m, hp: 100, ang: x < W / 2 ? 60 : 120, pow: 55, wi: 0, alive: true, shield, deflect, plate, coat, rebound, sight, chuteOpen: false, falling: false, fallV: 0, fallFrom: 0, rdmg: 0, rkills: 0, rbonus: 0, burn: 0, mem: {} };
   });
   S.tanks.sort((a, b) => a.i - b.i);
   S.terrV++;
@@ -725,8 +728,9 @@ function startRound() {
   S.wind = Math.round(rand(-1, 1) * WIND_MAX[S.cur.wind]);
   S.turn = S.round % S.tanks.length; S.turnNo++; S.phase = 'aim'; S.bot = null; S.waitT = 0;
   S.roundWinner = -1; S.mode = 'play'; S.quiet = 0; S.sudden = false; S.roundTurns = 0; S.hpSum = -1;
-  addText(W / 2, TOP + 60, 'Round ' + (S.round + 1) + ' of ' + S.rounds, '#ffd34d', 3.5);
-  addText(W / 2, TOP + 82, settingsText(S.cur), '#8fe9ff', 3.5);
+  const by = TOP + (S.tanks.length > 6 ? 80 : 60);   // below the health strip (two rows past 6 players)
+  addText(W / 2, by, 'Round ' + (S.round + 1) + ' of ' + S.rounds, '#ffd34d', 3.5);
+  addText(W / 2, by + 22, settingsText(S.cur), '#8fe9ff', 3.5);
 }
 function nextTurn() {
   const alive = S.tanks.filter(t => t.alive);
@@ -1232,6 +1236,7 @@ function update(dt) {
   S.booms = S.booms.filter(b => b.t < b.dur);
   for (const t of S.texts) { t.y -= 18 * dt; t.life -= dt; }
   S.texts = S.texts.filter(t => t.life > 0);
+  S.reacts = (S.reacts || []).filter(r => (r.life -= dt) > 0);
   if (NET.role === 'client') return;   // clients only animate; the host runs the game
   if (S.mode === 'roundEnd') { S.endT += dt; if (S.endT > 6) goShop(); return; }
   if (S.mode !== 'play' || (paused && NET.role === 'local')) return;
@@ -1307,18 +1312,19 @@ function useHelp(t) {   // host
   st.aimHelp--; S.helpTurn = S.turnNo; sfx.beep(880);
 }
 function doHelp() {
-  const t = myTurnTank(); if (!t) return;
+  const t = myTurnTank(); if (!t || t.sight) return;
   if (S.helpTurn === S.turnNo || !(myStock(t.i).aimHelp > 0)) { sfx.click(); return; }
   if (NET.role === 'client') send({ t: 'help' }); else useHelp(t);
 }
 function helpLabel(t, short) {
   const n = t ? myStock(t.i).aimHelp || 0 : 0;
+  if (t && t.sight) return short ? 'Sight on' : 'Aim Sight on';
   if (t && S.helpTurn === S.turnNo) return short ? 'Help on' : 'Aim help on';
   return n > 0 ? (short ? 'Help (' + n + ')' : 'Aim help (' + n + ' left)') : (short ? 'Help 0' : 'Aim help used up');
 }
 function helpButton(x, y, w, h, short) {
   const t = myTurnTank(); if (!t || S.slots[t.i].kind !== 'human') return;
-  const on = S.helpTurn === S.turnNo, n = myStock(t.i).aimHelp || 0;
+  const on = S.helpTurn === S.turnNo || !!t.sight, n = myStock(t.i).aimHelp || 0;
   button(x, y, w, h, helpLabel(t, short), on || n <= 0 ? null : doHelp, on ? '' : n > 0 ? '' : 'off');
   if (on) { ctx.strokeStyle = '#8fe9ff'; ctx.lineWidth = 2; rr(x, y, w, h, 8); ctx.stroke(); }
 }
@@ -1340,10 +1346,15 @@ function predictPath(t, ang, pow) {   // the same steps as a real shell, ignorin
   return pts;
 }
 function drawAimHelp(t) {
-  if (S.helpTurn !== S.turnNo) return;
-  const pts = predictPath(t, aim.ang, aim.pow), n = Math.floor(pts.length / 2 * 0.5);   // first half of the flight
-  ctx.fillStyle = 'rgba(143,233,255,.85)';
+  const full = !!t.sight;   // a bought Aim Sight shows the whole path for the round; a free Aim help shows the first half for one turn
+  if (!full && S.helpTurn !== S.turnNo) return;
+  const pts = predictPath(t, aim.ang, aim.pow), n = full ? pts.length / 2 : Math.floor(pts.length / 2 * 0.5);
+  ctx.fillStyle = full ? 'rgba(255,214,90,.9)' : 'rgba(143,233,255,.85)';
   for (let k = 0; k < n; k += 4) { const x = pts[k * 2], y = pts[k * 2 + 1]; if (y < TOP) continue; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill(); }
+  if (full && pts.length >= 2) {   // ring where it lands
+    const x = pts[pts.length - 2], y = pts[pts.length - 1];
+    if (y >= TOP && x >= 0 && x < W) { ctx.strokeStyle = 'rgba(255,214,90,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); }
+  }
 }
 // ---- trading screen (in the shop)
 let tradeUI = null;   // { to, gi, ki } while the offer panel is open
@@ -1523,6 +1534,7 @@ function onKey(code) {
     else if (code === 'KeyQ' || code === 'PageUp') cycleWeapon(-1);
     else if (code === 'KeyE' || code === 'Tab' || code === 'PageDown') cycleWeapon(1);
     else if (code === 'Escape' || code === 'KeyP') paused = true;
+    else if (/^Digit[1-6]$/.test(code)) sendReact(+code.slice(5) - 1);
     else if (code === 'KeyM') sfx.toggle();
   } else if (S.mode === 'roundEnd') {
     if (code === 'Escape') paused = true;
@@ -1875,6 +1887,7 @@ function drawIcon(name, cx, cy, s, col) {
   else if (name === 'menu') { for (const y of [-0.6, 0, 0.6]) line(-0.8, y, 0.8, y); }
   else if (name === 'dice') { rr(-0.85 * u, -0.85 * u, 1.7 * u, 1.7 * u, 0.3 * u); ctx.stroke(); for (const [px, py] of [[-0.4, -0.4], [0, 0], [0.4, 0.4]]) circ(px, py, 0.15, true); }
   else if (name === 'check') line(-0.8, 0.05, -0.25, 0.6, 0.8, -0.55);
+  else if (name === 'smile') { circ(0, 0, 0.88); circ(-0.32, -0.25, 0.12, true); circ(0.32, -0.25, 0.12, true); ctx.beginPath(); ctx.arc(0, 0.05, 0.48 * u, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke(); }
   ctx.restore();
 }
 function button(x, y, w, h, label, act, style, hold) {
@@ -1915,17 +1928,31 @@ function drawHUD() {
   }
   // everyone's health, always visible
   if (S.tanks.length) {
-    const n = S.tanks.length, rows = n > 6 ? 2 : 1, per = Math.ceil(n / rows), cw = Math.min(150, (W - 16) / per), x0 = W / 2 - cw * per / 2;
-    ctx.fillStyle = 'rgba(10,8,14,.6)'; ctx.fillRect(x0 - 4, TOP, cw * per + 8, 20 * rows + 2);
-    S.tanks.forEach((t, k) => {
-      const x = x0 + (k % per) * cw, yy = TOP + 20 * ((k / per) | 0), hp = Math.max(0, Math.ceil(t.hp)), s = S.slots[t.i];
-      ctx.fillStyle = PL[t.i].color; ctx.beginPath(); ctx.arc(x + 8, yy + 10, 5, 0, TAU); ctx.fill();
-      ctx.textAlign = 'left'; ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = t.alive ? '#f3ece2' : '#6b6258';
-      let name = s ? s.name : ''; while (name.length > 3 && ctx.measureText(name).width > cw - 52) name = name.slice(0, -1);
-      ctx.fillText(name, x + 17, yy + 14);
-      ctx.textAlign = 'right'; ctx.fillStyle = !t.alive ? '#6b6258' : hp > 50 ? '#5fd86f' : hp > 25 ? '#f0c23a' : '#e8553f';
-      ctx.fillText(t.alive ? String(hp) : 'out', x + cw - 6, yy + 14);
-    });
+    // each player is one group: dot, name, then their health right after the name, with clear space before the next player
+    const n = S.tanks.length, rows = n > 6 ? 2 : 1, per = Math.ceil(n / rows), GAP = 22;
+    ctx.font = 'bold 12px sans-serif';
+    const items = S.tanks.map(t => { const s = S.slots[t.i], hp = Math.max(0, Math.ceil(t.hp)); return { t, hp, name: s ? s.name : '', num: t.alive ? String(hp) : 'out' }; });
+    const groupW = it => 16 + ctx.measureText(it.name).width + 5 + ctx.measureText(it.num).width;
+    for (let r = 0; r < rows; r++) {
+      const row = items.slice(r * per, r * per + per); if (!row.length) continue;
+      const total = () => row.reduce((a, it) => a + groupW(it), 0) + GAP * (row.length - 1);
+      let guard = 0;
+      while (total() > W - 24 && guard++ < 400) {   // too wide: shorten the longest name a letter at a time
+        const it = row.reduce((a, b) => ctx.measureText(b.name).width > ctx.measureText(a.name).width ? b : a);
+        if (it.name.length <= 3) break;
+        it.name = it.name.replace(/\u2026$/, '').slice(0, -1) + '\u2026';
+      }
+      const tw = total(), yy = TOP + 20 * r; let x = W / 2 - tw / 2;
+      ctx.fillStyle = 'rgba(10,8,14,.6)'; ctx.fillRect(x - 8, yy, tw + 16, 22);
+      for (const it of row) {
+        const t = it.t;
+        ctx.fillStyle = PL[t.i].color; ctx.beginPath(); ctx.arc(x + 5, yy + 10, 5, 0, TAU); ctx.fill();
+        ctx.textAlign = 'left'; ctx.fillStyle = t.alive ? '#f3ece2' : '#6b6258'; ctx.fillText(it.name, x + 14, yy + 14);
+        const nx = x + 14 + ctx.measureText(it.name).width + 5;
+        ctx.fillStyle = !t.alive ? '#6b6258' : it.hp > 50 ? '#5fd86f' : it.hp > 25 ? '#f0c23a' : '#e8553f'; ctx.fillText(it.num, nx, yy + 14);
+        x += groupW(it) + GAP;
+      }
+    }
   }
   // wind
   ctx.textAlign = 'center'; ctx.fillStyle = '#f3ece2'; ctx.font = 'bold 12px sans-serif';
@@ -2271,23 +2298,41 @@ function keepAwake() {
 if (document.addEventListener) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
   for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, keepAwake, { passive: true });
-  document.addEventListener('pointerup', () => { if (wantFull && isTouch && S.mode !== 'menu' && canFullscreen()) enterFullscreen(); }, { passive: true });   // dropped out of full screen: the next tap brings it back
 }
 keepAwake();
 // ---- full screen (phones need a tap to allow it)
-function canFullscreen() { return !!(isTouch && document.fullscreenEnabled && !document.fullscreenElement); }
-let wantFull = false;   // the player chose full screen; if the phone drops it, the next tap brings it back
-function enterFullscreen() {
-  wantFull = true;
-  try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } }).catch(() => {}); } catch (e) { /* not supported */ }
+// Android browsers only allow full screen while a finger is lifting off the screen, not when it first touches,
+// and the game's buttons react to the first touch. So a button only asks for it, and the request is made
+// on the "finger up" that follows.
+function fsSupported() { const d = document.documentElement; return !!(document.fullscreenEnabled && d && (d.requestFullscreen || d.webkitRequestFullscreen)); }
+function canFullscreen() { return !!(isTouch && fsSupported() && !document.fullscreenElement); }
+function standalone() { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
+let wantFull = false, fsAsk = false, fsAt = 0, fsNote = '', fsNoteT = 0;   // wantFull: the player chose full screen; if the phone drops it, the next tap brings it back
+const IOS = /iPhone|iPad|iPod/.test((navigator && navigator.userAgent) || '');
+function fsHelp(said) {
+  fsNote = IOS ? 'iPhones only play full screen from the home screen: tap Share, then Add to Home Screen.'
+    : (said ? 'This browser said no to full screen. ' : "This browser can't go full screen. ") + 'Open the game in Chrome, or add it to your home screen from the browser menu.';
+  fsNoteT = performance.now();
 }
-function goFullscreen() {
+function fsRequest() {
+  const d = document.documentElement, req = d && (d.requestFullscreen || d.webkitRequestFullscreen);
+  if (!req || document.fullscreenElement || performance.now() - fsAt < 600) return;
+  fsAt = performance.now();
   try {
-    if (!canFullscreen() || !document.documentElement.requestFullscreen) return;
-    wantFull = true;
-    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } }).catch(() => {});
-  } catch (e) { /* not supported */ }
+    const pr = req.call(d, { navigationUI: 'hide' });
+    if (pr && pr.then) pr.then(() => { fsNote = ''; try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } }, () => fsHelp(true));
+  } catch (e) { fsHelp(true); }
 }
+function enterFullscreen() {   // the Full screen button
+  wantFull = true;
+  if (!fsSupported()) { fsHelp(false); return; }
+  fsAsk = true;
+}
+function goFullscreen() { if (canFullscreen()) { wantFull = true; fsAsk = true; } }   // starting or joining a game on a phone
+if (document.addEventListener) for (const ev of ['pointerup', 'touchend', 'click']) document.addEventListener(ev, () => {
+  if (fsAsk) { fsAsk = false; fsRequest(); }
+  else if (wantFull && isTouch && S.mode !== 'menu' && canFullscreen()) fsRequest();   // dropped out of full screen: the next tap brings it back
+}, { passive: true });
 // ---- your name, typed once on the start screen before hosting or joining
 const NAME_KEY = 'craterclash.name';
 function cleanName(v) { return String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
@@ -2393,12 +2438,73 @@ function drawPad() {
     if (isTouch && y + 40 < LAY.ch) { ctx.font = '24px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Turn your phone sideways for a bigger view.', W / 2, Math.min(LAY.ch - 24, y + 44)); }
   }
 }
+// ---- emoji reactions: a player taps the smiley, picks one, and it floats up by their tank for everyone to see
+const REACTS = ['\u{1F44D}', '\u{1F602}', '\u{1F62E}', '\u{1F62C}', '\u{1F525}', '\u{1F44F}'];   // thumbs up, laughing, wow, yikes, fire, clapping
+const reactLast = {};   // host: when each seat last reacted (a light limit so nobody floods the screen)
+let reactOpen = false, reactFrom = -1;
+function react(slot, e) {   // host
+  const s = S.slots[slot]; if (!s || s.kind !== 'human' || !(e >= 0 && e < REACTS.length)) return;
+  if (S.mode !== 'play' && S.mode !== 'roundEnd' && S.mode !== 'matchEnd') return;
+  const now = performance.now(); if (now - (reactLast[slot] || 0) < 1200) return;
+  if ((S.reacts || []).filter(r => r.i === slot).length >= 2) return;
+  reactLast[slot] = now; S.reacts = S.reacts || []; S.reacts.push({ id: S.nextId++, i: slot, e, life: 2.6 });
+}
+function reactHumans() { return S.slots.map((s, i) => s.kind === 'human' && (NET.role !== 'local' || s.owner === 'local') ? i : -1).filter(i => i >= 0 && S.tanks.some(t => t.i === i)); }
+function reactor() {   // who is reacting: online, you; on one device, whoever is picked (the player whose turn it is to start with)
+  if (NET.role === 'client') return NET.mySlot;
+  if (NET.role === 'host') return S.slots.findIndex(s => s.kind === 'human' && s.owner === 'local');
+  const hs = reactHumans(); if (hs.includes(reactFrom)) return reactFrom;
+  const cur = S.tanks[S.turn]; return cur && hs.includes(cur.i) ? cur.i : hs.length ? hs[0] : -1;
+}
+function sendReact(e) {
+  const me = reactor(); if (me < 0) return;
+  if (NET.role === 'client') send({ t: 'react', e }); else react(me, e);
+  reactOpen = false; sfx.click();
+}
+function drawReactions() {
+  if (S.mode !== 'play' && S.mode !== 'roundEnd' && S.mode !== 'matchEnd') return;
+  ctx.save(); ctx.textAlign = 'center';
+  for (const r of S.reacts || []) {
+    const t = S.tanks.find(x => x.i === r.i); if (!t) continue;
+    const age = 2.6 - r.life, pop = Math.min(1, age / 0.18), a = Math.min(1, r.life / 0.5);
+    ctx.globalAlpha = a; ctx.font = Math.round(30 * (0.6 + 0.4 * pop)) + 'px sans-serif';
+    ctx.fillText(REACTS[r.e] || '', clamp(t.x, 20, W - 20), Math.max(TOP + 34, t.y - 58 - age * 16));
+  }
+  ctx.restore();
+}
+function reactUI() {
+  if ((S.mode !== 'play' && S.mode !== 'roundEnd' && S.mode !== 'matchEnd') || paused || infoFor || reactor() < 0) { reactOpen = false; return; }
+  const bx = W - 48, by = TOP + 50;
+  button(bx, by, 40, 40, '', () => { reactOpen = !reactOpen; sfx.click(); }, reactOpen ? 'primary' : '');
+  drawIcon('smile', bx + 20, by + 20, 22, '#fff');
+  if (!reactOpen) return;
+  const hs = NET.role === 'local' ? reactHumans() : [], rows = hs.length > 1 ? 2 : 1, pw = REACTS.length * 46 + 10, px = bx - pw - 6, ph = rows * 46 + 6;
+  ctx.fillStyle = 'rgba(10,8,14,.9)'; rr(px, by - 3, pw, ph, 10); ctx.fill(); ctx.strokeStyle = '#6b6258'; ctx.lineWidth = 1.5; rr(px, by - 3, pw, ph, 10); ctx.stroke();
+  REACTS.forEach((em, k) => {
+    const x = px + 6 + k * 46; ctx.fillStyle = '#3a322b'; rr(x, by, 42, 40, 8); ctx.fill();
+    ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(em, x + 21, by + 30);
+    uiButtons.push({ x, y: by, w: 42, h: 40, act: () => sendReact(k) });
+  });
+  if (rows > 1) {   // one device: pick who is reacting
+    const me = reactor(); ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#a99d90'; ctx.fillText('From:', px + 8, by + 72);
+    hs.forEach((i, k) => {
+      const x = px + 52 + k * 30; ctx.fillStyle = PL[i].color; ctx.beginPath(); ctx.arc(x + 11, by + 67, 10, 0, TAU); ctx.fill();
+      if (i === me) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x + 11, by + 67, 13, 0, TAU); ctx.stroke(); }
+      uiButtons.push({ x, y: by + 54, w: 24, h: 26, act: () => { reactFrom = i; sfx.click(); } });
+    });
+  }
+}
 function drawExtras() {
   // full screen helps on phones; iPhones don't allow it for web pages, so the button only shows where it works
   if (S.mode === 'menu' && !showSettings && document.fullscreenElement) button(W - 150, 8, 142, 32, 'Exit full screen', exitFullscreen, '');
-  else if (isTouch && S.mode === 'menu' && !showSettings && document.fullscreenEnabled && !document.fullscreenElement) button(W - 130, 8, 122, 32, 'Full screen', enterFullscreen, '');
-  else if (isTouch && S.mode !== 'menu' && S.mode !== 'play' && !paused && document.fullscreenEnabled && !document.fullscreenElement) {   // kicked out between rounds (in play the top bar has its own button)
+  else if (isTouch && S.mode === 'menu' && !showSettings && !document.fullscreenElement && !standalone()) button(W - 130, 8, 122, 32, 'Full screen', enterFullscreen, '');   // shown even where the browser can't, so the tap explains what to do
+  else if (isTouch && S.mode !== 'menu' && S.mode !== 'play' && !paused && fsSupported() && !document.fullscreenElement) {   // kicked out between rounds (in play the top bar has its own button)
     button(W / 2 - 61, 8, 122, 32, 'Full screen', enterFullscreen, 'primary');
+  }
+  if (fsNote && performance.now() - fsNoteT < 7000) {   // why full screen didn't happen, and what works instead
+    ctx.font = 'bold 15px sans-serif'; const tw = Math.min(W - 40, ctx.measureText(fsNote).width);
+    ctx.fillStyle = 'rgba(0,0,0,.85)'; rr(W / 2 - tw / 2 - 16, 48, tw + 32, 40, 8); ctx.fill(); ctx.strokeStyle = '#8fe9ff'; ctx.lineWidth = 1.5; rr(W / 2 - tw / 2 - 16, 48, tw + 32, 40, 8); ctx.stroke();
+    ctx.fillStyle = '#f3ece2'; ctx.textAlign = 'center'; fitText(fsNote, W / 2, 74, W - 40, 15, 'bold');
   }
   if (LAY.side === 'bottom' && S.mode !== 'play' && isTouch) {
     const mid = H + Math.min(180, (LAY.ch - H) / 2);
@@ -2472,6 +2578,7 @@ function drawScreen(dt) {
       ctx.fillText(host ? (isTouch ? 'Tap to go to the shop' : 'Enter to go to the shop') : 'The shop opens in a moment.', W / 2, 440);
     }
   }
+  if (!paused) { drawReactions(); reactUI(); }
 }
 
 // ------------------------------------------------------------------ loop
@@ -2557,7 +2664,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // small hook for automated tests
-window.CC = { S, NET, get mode() { return S.mode; }, trail: id => trails.get(id), start: startMatch, goShop, shopDone, buy, fire,
+window.CC = { S, NET, get mode() { return S.mode; }, trail: id => trails.get(id), fsNote: () => fsNote, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
   hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, BOT_SKILL, botPlan: (t, level) => { const o = S.botLevel; S.botLevel = level; try { return planBot(t); } finally { S.botLevel = o; } }, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();
