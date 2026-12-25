@@ -11,6 +11,7 @@ const STEP = 1 / 60, VS = 8.2, WINDK = 6, TR = 11;
 const OPTS = { wind: ['off', 'calm', 'normal', 'wild'], gravity: ['moon', 'normal', 'heavy'], hills: ['flat', 'rolling', 'mountains'], edges: ['open', 'bounce', 'wrap'] };
 const SET_LABEL = { wind: 'Wind', gravity: 'Gravity', hills: 'Hills', edges: 'Screen edges' };
 const WIND_MAX = { off: 0, calm: 4, normal: 12, wild: 24 }, WIND_STEP = { off: 0, calm: 1, normal: 4, wild: 8 };
+function windPush(vx, dt) { const top = S.wind * 12, nv = vx + S.wind * WINDK * dt; return S.wind > 0 ? (vx >= top ? vx : Math.min(top, nv)) : S.wind < 0 ? (vx <= top ? vx : Math.max(top, nv)) : vx; }   // wind pushes a shell up to the wind's own speed, then stops
 const GRAV = { moon: 170, normal: 380, heavy: 600 };
 const STORE_KEY = 'craterclash.settings.v2';
 // Address of the Cloudflare Worker that runs online rooms (see worker/). Empty means online play is off.
@@ -1096,7 +1097,7 @@ function stepProj(p, dt) {
     const f = 2600 * (1 - d / DEFLECT_R) * (p.w.id === 'big' || p.w.id === 'doom' || p.w.id === 'warhead' ? 0.35 : 1);
     p.vx += dx / d * f * dt; p.vy += dy / d * f * dt;
   }
-  p.vx += S.wind * WINDK * dt; p.vy += S.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+  p.vx = windPush(p.vx, dt); p.vy += S.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
   if (S.cur.edges === 'bounce' && p.y < TOP && p.vy < 0) { p.y = 2 * TOP - p.y; p.vy = -p.vy * 0.85; }   // the ceiling is a wall too
   if ((p.x < 0 || p.x >= W) && edgeWrapBounce(p)) { /* kept in play */ }
   else if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) commentary('offScreen', p.owner, null); if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
