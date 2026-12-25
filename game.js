@@ -1804,13 +1804,56 @@ function drawWorld(dt) {
   }
 }
 
+// Menu buttons get a small drawn symbol beside their name (no image files, so the game stays light).
+const ICON_RULES = [[/^Play on this device|^START|^Resume|^Rematch/, 'play'], [/^Host a game/, 'host'], [/^Rejoin/, 'rejoin'], [/^Join /, 'join'],
+  [/^Help/, 'help'], [/^Sound/, () => sfx.muted ? 'mute' : 'sound'], [/^Tip the maker/, 'heart'], [/^Full screen/, 'full'], [/^Exit full screen/, 'unfull'],
+  [/^Settings/, 'gear'], [/^Back|^Setup/, 'back'], [/^Copy invite/, 'link'], [/^Bots:/, 'bot'], [/^Close room|^End match/, 'close'],
+  [/^Leave|^Quit to setup/, 'exit'], [/^Menu$/, 'menu'], [/^Randomize/, 'dice'], [/^Defaults/, 'rejoin'], [/^Done/, 'check']];
+function iconFor(label) { for (const [re, ic] of ICON_RULES) if (re.test(label)) return typeof ic === 'function' ? ic() : ic; return ''; }
+function drawIcon(name, cx, cy, s, col) {
+  const u = s / 2;
+  ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = Math.max(1.6, s * 0.12); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const line = (...p) => { ctx.beginPath(); ctx.moveTo(p[0] * u, p[1] * u); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * u, p[i + 1] * u); ctx.stroke(); };
+  const circ = (x, y, r, fill) => { ctx.beginPath(); ctx.arc(x * u, y * u, r * u, 0, TAU); fill ? ctx.fill() : ctx.stroke(); };
+  if (name === 'play') { ctx.beginPath(); ctx.moveTo(-0.6 * u, -0.8 * u); ctx.lineTo(0.85 * u, 0); ctx.lineTo(-0.6 * u, 0.8 * u); ctx.closePath(); ctx.fill(); }
+  else if (name === 'host') { circ(0, 0.55, 0.2, true); for (const r of [0.6, 1]) { ctx.beginPath(); ctx.arc(0, 0.55 * u, r * u, -Math.PI * 0.8, -Math.PI * 0.2); ctx.stroke(); } }
+  else if (name === 'join') { line(-0.9, 0, 0.35, 0); line(-0.1, -0.45, 0.35, 0, -0.1, 0.45); line(0.2, -0.85, 0.85, -0.85, 0.85, 0.85, 0.2, 0.85); }
+  else if (name === 'exit') { line(-0.4, 0, 0.85, 0); line(0.4, -0.45, 0.85, 0, 0.4, 0.45); line(-0.2, -0.85, -0.85, -0.85, -0.85, 0.85, -0.2, 0.85); }
+  else if (name === 'rejoin') { ctx.beginPath(); ctx.arc(0, 0, 0.72 * u, -Math.PI * 0.35, Math.PI * 1.35); ctx.stroke(); line(0.15, -0.95, 0.5, -0.62, 0.12, -0.38); }
+  else if (name === 'help') { circ(0, 0, 0.88); ctx.font = 'bold ' + Math.round(s * 0.8) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', 0, s * 0.29); }
+  else if (name === 'sound' || name === 'mute') {
+    ctx.beginPath(); ctx.moveTo(-0.9 * u, -0.3 * u); ctx.lineTo(-0.5 * u, -0.3 * u); ctx.lineTo(-0.05 * u, -0.75 * u); ctx.lineTo(-0.05 * u, 0.75 * u); ctx.lineTo(-0.5 * u, 0.3 * u); ctx.lineTo(-0.9 * u, 0.3 * u); ctx.closePath(); ctx.fill();
+    if (name === 'sound') for (const r of [0.4, 0.75]) { ctx.beginPath(); ctx.arc(0.05 * u, 0, r * u, -0.9, 0.9); ctx.stroke(); }
+    else { line(0.3, -0.35, 0.9, 0.35); line(0.9, -0.35, 0.3, 0.35); } }
+  else if (name === 'heart') { ctx.beginPath(); ctx.moveTo(0, 0.85 * u); ctx.bezierCurveTo(-1.1 * u, 0.05 * u, -0.75 * u, -1 * u, 0, -0.38 * u); ctx.bezierCurveTo(0.75 * u, -1 * u, 1.1 * u, 0.05 * u, 0, 0.85 * u); ctx.fill(); }
+  else if (name === 'full' || name === 'unfull') { const a = name === 'full' ? 0.85 : 0.3, b = name === 'full' ? 0.35 : 0.85;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) line(sx * b, sy * a, sx * a, sy * a, sx * a, sy * b); }
+  else if (name === 'gear') { ctx.beginPath(); for (let i = 0; i < 16; i++) { const r = (i % 2 ? 0.62 : 0.92) * u, a0 = (i - 0.5) * TAU / 16, a1 = (i + 0.5) * TAU / 16;
+      ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r); ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r); } ctx.closePath(); ctx.fill();
+    ctx.globalCompositeOperation = 'destination-out'; circ(0, 0, 0.3, true); ctx.globalCompositeOperation = 'source-over'; }
+  else if (name === 'back') { line(0.85, 0, -0.75, 0); line(-0.25, -0.55, -0.8, 0, -0.25, 0.55); }
+  else if (name === 'link') { ctx.save(); ctx.rotate(-Math.PI / 4); rr(-0.95 * u, -0.32 * u, 1.05 * u, 0.64 * u, 0.3 * u); ctx.stroke(); rr(-0.1 * u, -0.32 * u, 1.05 * u, 0.64 * u, 0.3 * u); ctx.stroke(); ctx.restore(); }
+  else if (name === 'bot') { rr(-0.75 * u, -0.45 * u, 1.5 * u, 1.2 * u, 0.25 * u); ctx.stroke(); line(0, -0.45, 0, -0.85); circ(0, -0.92, 0.12, true); circ(-0.3, 0.1, 0.14, true); circ(0.3, 0.1, 0.14, true); }
+  else if (name === 'close') { line(-0.65, -0.65, 0.65, 0.65); line(0.65, -0.65, -0.65, 0.65); }
+  else if (name === 'menu') { for (const y of [-0.6, 0, 0.6]) line(-0.8, y, 0.8, y); }
+  else if (name === 'dice') { rr(-0.85 * u, -0.85 * u, 1.7 * u, 1.7 * u, 0.3 * u); ctx.stroke(); for (const [px, py] of [[-0.4, -0.4], [0, 0], [0.4, 0.4]]) circ(px, py, 0.15, true); }
+  else if (name === 'check') line(-0.8, 0.05, -0.25, 0.6, 0.8, -0.55);
+  ctx.restore();
+}
 function button(x, y, w, h, label, act, style, hold) {
   ctx.fillStyle = style === 'primary' ? '#e8553f' : style === 'off' ? '#2a2520' : '#3a322b'; rr(x, y, w, h, 8); ctx.fill();
   ctx.strokeStyle = style === 'primary' ? '#ffb19f' : '#6b6258'; ctx.lineWidth = 2; rr(x, y, w, h, 8); ctx.stroke();
+  const icon = iconFor(label);
   let fs = h >= 90 ? 28 : h >= 64 ? 22 : h < 40 ? 14 : 17;
-  ctx.font = 'bold ' + fs + 'px sans-serif';
-  while (fs > 10 && ctx.measureText(label).width > w - 14) { fs -= 2; ctx.font = 'bold ' + fs + 'px sans-serif'; }
-  ctx.fillStyle = style === 'off' ? '#6b6258' : '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + fs * 0.35);
+  const fit = () => { ctx.font = 'bold ' + fs + 'px sans-serif'; const tw = ctx.measureText(label).width; return icon ? tw + fs * 1.15 + 8 : tw; };
+  while (fs > 10 && fit() > w - 14) fs -= 2;
+  const tw = fit(), col = style === 'off' ? '#6b6258' : '#fff';
+  ctx.fillStyle = col;
+  if (icon) {
+    const is = fs * 1.15, x0 = x + (w - tw) / 2;
+    drawIcon(icon, x0 + is / 2, y + h / 2, is, col);
+    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(label, x0 + is + 8, y + h / 2 + fs * 0.35);
+  } else { ctx.textAlign = 'center'; ctx.fillText(label, x + w / 2, y + h / 2 + fs * 0.35); }
   if (act || hold) uiButtons.push({ x, y, w, h, act, hold });
 }
 function bigText(t, y, size, color) {
@@ -1964,9 +2007,9 @@ function drawHome() {
   if (rejoin) button(W / 2 - 150, 458, 300, 36, 'Rejoin room ' + NET.joinCode, joinRoom, 'primary');
   ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center';
   ctx.fillText('Hold your phone sideways to play. Keyboard: Enter plays here, H hosts, J joins, ? for how to play.', W / 2, rejoin ? 514 : 500);
-  button(16, 532, 160, 30, 'Help & feedback', openAbout, '');   // opens the About / How to play panel
-  button(W / 2 - 70, 532, 140, 30, sfx.muted ? 'Sound: off' : 'Sound: on', () => sfx.toggle(), '');
-  button(W - 176, 532, 160, 30, 'Tip the maker', () => { try { window.open(TIP_URL, '_blank', 'noopener'); } catch (e) { /* ignore */ } }, '');   // start screen only, never in a match
+  button(16, 528, 176, 36, 'Help & feedback', openAbout, '');   // opens the About / How to play panel
+  button(16, 8, 140, 34, sfx.muted ? 'Sound off' : 'Sound on', () => sfx.toggle(), '');   // top left, easy to spot
+  button(W - 192, 528, 176, 36, 'Tip the maker', () => { try { window.open(TIP_URL, '_blank', 'noopener'); } catch (e) { /* ignore */ } }, '');   // start screen only, never in a match
   menuFooter();
 }
 function drawLocalSetup() {
@@ -2000,7 +2043,7 @@ function drawLocalSetup() {
   ctx.fillText('On a phone, hold it sideways: drag from your tank to aim or use the big side buttons, then tap FIRE.', W / 2, 460);
   ctx.fillStyle = '#a99d90';
   ctx.fillText('Arsenal: ' + WEAPONS.length + ' weapons, ' + (ITEMS.length - 1) + ' kinds of armor and parachutes. Tap a weapon\'s name, or ? in the shop, for details.', W / 2, 488);
-  ctx.fillText('Earn cash from damage, direct hits, knockouts and wins, then restock in the shop. Hurt tanks fire with less power.', W / 2, 508);
+  ctx.fillText('Earn cash from damage, direct hits, knockouts and wins, then restock in the shop. Hurt tanks shoot shorter.', W / 2, 508);
   menuFooter();
 }
 function drawHostLobby() {
@@ -2374,7 +2417,7 @@ function drawScreen(dt) {
     } else button(W / 2 - 150, 290, 300, 64, NET.role === 'client' ? 'Leave the room' : NET.role === 'host' ? 'End match for everyone' : 'Quit to setup', leaveMatch, '');
     if (document.fullscreenElement) button(W / 2 - 150, others ? 416 : 370, 300, others ? 46 : 64, 'Exit full screen', exitFullscreen, '');
     ctx.font = '13px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Keyboard: Esc resumes, Q leaves, M turns sound on or off.', W / 2, 482);
-    button(W / 2 - 110, 498, 220, 44, sfx.muted ? 'Sound: off' : 'Sound: on', () => sfx.toggle(), '');
+    button(W / 2 - 110, 498, 220, 44, sfx.muted ? 'Sound off' : 'Sound on', () => sfx.toggle(), '');
   } else if (S.mode === 'roundEnd' || S.mode === 'matchEnd') {
     ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, 0, W, H);
     const host = NET.role !== 'client';

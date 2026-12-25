@@ -4,6 +4,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- **Button symbols:** menu buttons now show a small drawn symbol beside their name, such as a gear for Settings, a play arrow for Play and Start, a speaker for Sound and a question mark for Help. The **Sound** button moved to the top left of the start screen, where it is easier to spot.
 - **Match counter:** the game now counts matches started and finished (on one device or online, and how many people and bots), with no names or anything else about players. Totals are at https://crater-clash.nitesh-turaga.workers.dev/stats. If the counter can't be reached, the game carries on as normal.
 - **Sound switch:** a **Sound** button on the start screen and in the Menu turns all game sounds on or off, and the game remembers the choice next time. M still works on a keyboard.
 - **Cheaper shop:** everything in the shop, weapons, armor, shields and parachutes, costs 30% less, so players can buy more from the second round on.

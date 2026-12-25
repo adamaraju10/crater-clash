@@ -44,7 +44,7 @@ On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't 
 - **Trade (in the shop):** T
 - **Weapon details:** I, or tap the weapon's name
 - **Menu (pause, quit, leave a room, exit full screen):** Esc, or the Menu button at the top left
-- **Sound on or off:** M, or the **Sound** button on the start screen and in the Menu. The game remembers your choice.
+- **Sound on or off:** M, or the **Sound** button at the top left of the start screen or in the Menu. The game remembers your choice.
 
 **Phone or tablet:** hold it sideways. The game fills the screen with big **Aim left**, **Aim right**, **Power +** and **Power -** buttons on the left, and **Prev weapon**, **Next weapon** and one big **FIRE** button on the right. You can also drag from your tank to aim. **Aim help** sits above the controls, and while your Pilot Rocket flies, the aim buttons become **Steer left** and **Steer right**. The **Menu** button at the top left lets you quit the match, leave an online room or exit full screen. Tap the weapon's name for what it does. On Android, the game goes full screen when you tap Play, Host or Join, and a **Full screen** button sits next to **Menu** if you leave it. Held upright, the game asks you to turn the phone sideways.
 
