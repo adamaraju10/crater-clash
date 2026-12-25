@@ -4,6 +4,9 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- **Bigger battlefield on phones:** held sideways, a phone now drops the strip under the battlefield during a round (its angle, power and weapon were already in the side panels, and the power limit now shows there too), so the battlefield is drawn about 11% bigger each way. The side buttons are narrower, with their labels on two lines, and tanks are drawn 40% bigger on phones. Hit areas and damage are unchanged.
+- **FIRE reacts at once online:** for a player in someone else's room, FIRE shows as pressed (**Firing...**) the moment it's tapped, until the shot appears. It clears by itself if the shot never comes or the connection drops.
+- **Turning the phone:** the game now checks the screen size before drawing, so it fits again even when a phone changes size without telling the page.
 - **Starting kit:** every round now starts with unlimited Light Shells, 3 Heavy Shells and a Dirt Mound. The Mini Nuke, Cluster Bomb and Dirt Digger are no longer free; anything you buy still carries over.
 - **Aim Sight:** a new shop item ($100) that shows your whole shot path, wind, gravity and wall bounces included, with a ring where it lands, for the whole next round. Only its buyer sees it, and it doesn't use up the 2 free Aim helps per game.
 - **Reactions:** tap the smiley at the top right of the battlefield and pick one of six emojis; it floats up by your tank for everyone in the room. On one device you pick who is reacting. A light limit stops anyone flooding the screen.

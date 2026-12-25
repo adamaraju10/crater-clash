@@ -22,8 +22,13 @@ const ctx = cv.getContext('2d');
 let view = 1;
 // The 960x600 game frame is scaled to fit. On wide phone screens extra room on the sides,
 // and on tall (portrait) screens extra room below, holds big touch controls.
-const LAY = { cw: W, ch: H, ox: 0, side: null };
+const LAY = { cw: W, ch: H, ox: 0, side: null, s: 1, battle: false };
+// battle view: on a wide phone screen during a round, the strip under the battlefield is dropped (its numbers are in the
+// side panels), so the battlefield is drawn bigger. Menus and the shop keep the full frame.
+let battleView = false, sizeSeen = '';
+function viewSize() { const vv = window.visualViewport; return ((vv && vv.width) || innerWidth) + 'x' + ((vv && vv.height) || innerHeight); }
 function resize() {
+  sizeSeen = viewSize();
   const vv = window.visualViewport; let vw = (vv && vv.width) || innerWidth, vh = (vv && vv.height) || innerHeight;
   try {   // keep clear of phone notches and the home bar (the page pads the body by the safe-area insets)
     const cs = getComputedStyle(document.body), px = k => parseFloat(cs[k]) || 0;
@@ -31,12 +36,17 @@ function resize() {
   } catch (e) { /* no styles yet */ }
   const ar = vw / vh, base = W / H;
   LAY.cw = W; LAY.ch = H; LAY.ox = 0; LAY.side = null;
-  if (ar > base * 1.15) { const cw = Math.min(Math.round(H * ar), W + 2 * 480); if (cw - W >= 200) { LAY.cw = cw; LAY.ox = (cw - W) / 2; LAY.side = 'lr'; } }
+  LAY.battle = false;
+  if (ar > base * 1.15) {
+    const cb = Math.min(Math.round(FLOOR * ar), W + 2 * 480), cw = Math.min(Math.round(H * ar), W + 2 * 480);
+    if (battleView && cb - W >= 200) { LAY.cw = cb; LAY.ch = FLOOR; LAY.ox = (cb - W) / 2; LAY.side = 'lr'; LAY.battle = true; }
+    else if (cw - W >= 200) { LAY.cw = cw; LAY.ox = (cw - W) / 2; LAY.side = 'lr'; }
+  }
   else if (ar < base * 0.9) { const ch = Math.min(Math.round(W / ar), H + 780); if (ch - H >= 220) { LAY.ch = ch; LAY.side = 'bottom'; } }
   const s = Math.min(vw / LAY.cw, vh / LAY.ch), d = Math.min(window.devicePixelRatio || 1, 2);
   cv.width = Math.round(LAY.cw * s * d); cv.height = Math.round(LAY.ch * s * d);
   cv.style.width = Math.round(LAY.cw * s) + 'px'; cv.style.height = Math.round(LAY.ch * s) + 'px';
-  view = s * d;
+  view = s * d; LAY.s = s;
 }
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 250));
@@ -1298,10 +1308,18 @@ function cycleWeapon(dir) {
   aim.dirty = true; sfx.click();
 }
 function pushAim(t) { if (NET.role === 'client') { aim.dirty = true; } else { t.ang = aim.ang; t.pow = aim.pow; t.wi = aim.wi; } }
+// A guest's shot goes through the host, so a tap shows as pressed ("Firing...") straight away, until the shot shows.
+// It clears by itself if the shot never comes (the host turned it down, or the connection dropped), so it can't stick.
+let fireWait = 0;
+function firing() {
+  if (fireWait && (NET.role !== 'client' || !NET.link || !myTurnTank() || performance.now() - fireWait > 1500)) fireWait = 0;
+  return fireWait > 0;
+}
+function fireButton(x, y, w, h) { const f = firing(); button(x, y, w, h, f ? 'Firing...' : 'FIRE', doFire, f ? 'pressed' : 'primary'); }
 function doFire() {
   const t = myTurnTank(); if (!t) return;
   sfx.init();
-  if (NET.role === 'client') send({ t: 'fire', ang: aim.ang, pow: aim.pow, wi: aim.wi });
+  if (NET.role === 'client') { if (firing()) return; fireWait = performance.now() || 1; sfx.click(); send({ t: 'fire', ang: aim.ang, pow: aim.pow, wi: aim.wi }); }
   else { pushAim(t); fire(t); }
 }
 // ---- Aim help: a dotted line along the first half of the shot's path, for the player whose turn it is.
@@ -1696,6 +1714,8 @@ function drawTerrain() {
 }
 function drawTank(t, a, icon) {
   const x = t.x, y = t.y, col = t.alive ? PL[t.i].color : '#3a3532';
+  const z = tankZoom(icon), zoom = () => { if (z !== 1) { ctx.save(); ctx.translate(x, y); ctx.scale(z, z); ctx.translate(-x, -y); } }, unzoom = () => { if (z !== 1) ctx.restore(); };
+  zoom();
   if (t.chute || t.chuteOpen) { ctx.strokeStyle = '#ddd'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 10, y - 12); ctx.lineTo(x - 16, y - 40); ctx.moveTo(x + 10, y - 12); ctx.lineTo(x + 16, y - 40); ctx.stroke(); ctx.fillStyle = '#f3ece2'; ctx.beginPath(); ctx.arc(x, y - 38, 18, Math.PI, 0); ctx.fill(); }
   ctx.fillStyle = '#161616'; rr(x - 13, y - 6, 26, 6, 3); ctx.fill();
   ctx.fillStyle = '#5a5a5a'; for (const k of [-9, -3, 3, 9]) { ctx.beginPath(); ctx.arc(x + k, y - 3, 1.8, 0, TAU); ctx.fill(); }
@@ -1704,21 +1724,24 @@ function drawTank(t, a, icon) {
   const r = a * Math.PI / 180;
   ctx.strokeStyle = t.alive ? '#d8d8d8' : '#444'; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x, y - 13); ctx.lineTo(x + Math.cos(r) * 17, y - 13 - Math.sin(r) * 17); ctx.stroke(); ctx.lineCap = 'butt';
-  if (t.deflect > 0 || t.dflash > 0) {
+  unzoom();
+  if (t.deflect > 0 || t.dflash > 0) {   // the Deflector's ring shows its real reach, so it isn't enlarged
     const k = t.dflash > 0 ? 1 : 0.25 + 0.12 * t.deflect, wob = Math.sin(performance.now() / 300) * 3;
     ctx.strokeStyle = 'rgba(190,150,255,' + k + ')'; ctx.lineWidth = t.dflash > 0 ? 3 : 1.5; ctx.setLineDash([5, 7]);
     ctx.beginPath(); ctx.arc(x, y - 8, (icon ? 26 : DEFLECT_R) + wob, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   }
+  zoom();
   if (t.plate > 0) { ctx.strokeStyle = '#b8c0cc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 13, y - 6); ctx.lineTo(x - 9, y - 12); ctx.lineTo(x + 9, y - 12); ctx.lineTo(x + 13, y - 6); ctx.stroke(); }
   if (t.coat) { ctx.strokeStyle = 'rgba(255,150,60,.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 7, 15, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); }
   if (t.rebound > 0) { ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 4, y - 18); for (let k = 1; k <= 4; k++) ctx.lineTo(x + (k % 2 ? 4 : -4), y - 18 - k * 3); ctx.stroke(); }
   if (t.shield > 0) { ctx.strokeStyle = 'rgba(140,230,255,' + (0.3 + 0.4 * t.shield / 50) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 8, 20, 0, TAU); ctx.stroke(); }
+  unzoom();
   if (!t.alive || icon) return;
   // name above the tank; health bar and number just under it, kept on screen even in a deep crater
   const w = 44, hp = Math.max(0, Math.ceil(t.hp));
   ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
   const s = S.slots[t.i], label = (s ? s.name : '') + (s && s.kind === 'bot' ? ' (bot)' : '');
-  ctx.fillStyle = '#000'; ctx.fillText(label, x + 1, y - 21); ctx.fillStyle = PL[t.i].color; ctx.fillText(label, x, y - 22);
+  const ly = y - 22 - (z - 1) * 18; ctx.fillStyle = '#000'; ctx.fillText(label, x + 1, ly + 1); ctx.fillStyle = PL[t.i].color; ctx.fillText(label, x, ly);
   const by = Math.min(y + 4, FLOOR - 26);
   const shown = hpShown.has(t.i) ? hpShown.get(t.i) : t.hp;
   ctx.fillStyle = 'rgba(0,0,0,.75)'; rr(x - w / 2 - 3, by - 1, w + 6, 24, 4); ctx.fill();
@@ -1733,6 +1756,7 @@ function drawTank(t, a, icon) {
     ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(txt, bx + 3, by + 10); ctx.textAlign = 'center'; bx += tw + 2;
   }
 }
+function tankZoom(icon) { return !icon && isTouch && LAY.s < 0.85 ? 1.4 : 1; }   // phones: tanks are drawn 40% bigger
 function drawWorld(dt) {
   if (!sky) sky = buildSky();
   ctx.drawImage(sky, 0, 0, W, H);
@@ -1890,14 +1914,41 @@ function drawIcon(name, cx, cy, s, col) {
   else if (name === 'smile') { circ(0, 0, 0.88); circ(-0.32, -0.25, 0.12, true); circ(0.32, -0.25, 0.12, true); ctx.beginPath(); ctx.arc(0, 0.05, 0.48 * u, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke(); }
   ctx.restore();
 }
+// two lines of a label, split at the space that leaves the shorter longest line, at the biggest size from top to least that fits
+function twoLines(label, maxW, top, least) {
+  const words = String(label).split(' ');
+  for (let fs = top; fs >= least; fs--) {
+    ctx.font = 'bold ' + fs + 'px sans-serif';
+    if (ctx.measureText(label).width <= maxW) return { t: [label], fs };
+    let best = null;
+    for (let k = 1; k < words.length; k++) { const a = words.slice(0, k).join(' '), b = words.slice(k).join(' '); if (a.length < 2 || b.length < 2) continue; const m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width); if (m <= maxW && (!best || m < best.m)) best = { m, t: [a, b] }; }
+    if (best) return { t: best.t, fs };
+  }
+  return { t: [label], fs: least };
+}
 function button(x, y, w, h, label, act, style, hold) {
-  ctx.fillStyle = style === 'primary' ? '#e8553f' : style === 'off' ? '#2a2520' : '#3a322b'; rr(x, y, w, h, 8); ctx.fill();
-  ctx.strokeStyle = style === 'primary' ? '#ffb19f' : '#6b6258'; ctx.lineWidth = 2; rr(x, y, w, h, 8); ctx.stroke();
+  ctx.fillStyle = style === 'primary' ? '#e8553f' : style === 'pressed' ? '#8f2e20' : style === 'off' ? '#2a2520' : '#3a322b'; rr(x, y, w, h, 8); ctx.fill();
+  ctx.strokeStyle = style === 'primary' || style === 'pressed' ? '#ffb19f' : '#6b6258'; ctx.lineWidth = 2; rr(x, y, w, h, 8); ctx.stroke();
   const icon = iconFor(label);
   let fs = h >= 90 ? 28 : h >= 64 ? 22 : h < 40 ? 14 : 17;
+  const fs0 = fs;
   const fit = () => { ctx.font = 'bold ' + fs + 'px sans-serif'; const tw = ctx.measureText(label).width; return icon ? tw + fs * 1.15 + 8 : tw; };
   while (fs > 10 && fit() > w - 14) fs -= 2;
-  const tw = fit(), col = style === 'off' ? '#6b6258' : '#fff';
+  const col = style === 'off' ? '#6b6258' : '#fff';
+  // a label squeezed well below its size in a narrow button goes on two lines instead, with its icon above when there's room
+  if (fs < fs0 * 0.8 && label.indexOf(' ') > 0 && h >= 44) {
+    const least = Math.min(fs0, Math.max(13, fs + 2)), two = twoLines(label, w - 12, fs0, least);
+    if (two.t.length === 2 && two.fs > fs) {
+      const lh = two.fs * 1.15, is = icon && h >= two.fs * 4.2 ? Math.min(two.fs * 1.15, 30) : 0, total = (is ? is + 6 : 0) + lh * 2;
+      let ty = y + (h - total) / 2;
+      if (is) { drawIcon(icon, x + w / 2, ty + is / 2, is, col); ty += is + 6; }
+      ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.font = 'bold ' + two.fs + 'px sans-serif';
+      two.t.forEach((ln, k) => ctx.fillText(ln, x + w / 2, ty + lh * k + two.fs * 0.9));
+      if (act || hold) uiButtons.push({ x, y, w, h, act, hold });
+      return;
+    }
+  }
+  const tw = fit();
   ctx.fillStyle = col;
   if (icon) {
     const is = fs * 1.15, x0 = x + (w - tw) / 2;
@@ -1968,6 +2019,7 @@ function drawHUD() {
 }
 
 function drawBar() {
+  if (LAY.battle) return;   // dropped in the battle view; the side panels show the same numbers
   ctx.fillStyle = '#14110e'; ctx.fillRect(0, FLOOR, W, BAR);
   const mine = myTurnTank(), cur = S.tanks[S.turn];
   const src = mine ? aim : cur || aim;
@@ -1996,7 +2048,7 @@ function drawBar() {
   ctx.fillStyle = '#a99d90'; ctx.font = '12px sans-serif'; ctx.fillText(n < 0 ? 'unlimited' : n + ' left', 620, y + 37);
   infoBadge(706, y + 22); uiButtons.push({ x: 520, y, w: 200, h, act: () => { infoFor = { wi }; } });
   button(724, y, 44, h, '>', mine ? () => cycleWeapon(1) : null, sty);
-  if (mine) { button(780, y, 172, h, 'FIRE', doFire, 'primary'); helpButton(W - 180, FLOOR - 40, 172, 32); }
+  if (mine) { fireButton(780, y, 172, h); helpButton(W - 180, FLOOR - 40, 172, 32); }
   else { const s = cur && S.slots[cur.i]; button(780, y, 172, h, s ? 'Waiting: ' + s.name : 'Waiting', null, 'off'); }
 }
 
@@ -2400,23 +2452,33 @@ function drawPad() {
   const sty = mine ? '' : 'off', who = cur && S.slots[cur.i];
   ctx.fillStyle = '#14110e';
   if (LAY.side === 'lr') {
-    const pw = LAY.ox, bw = pw - 20, lx = -pw + 10, rx = W + 10, bh = 120;
+    const pw = LAY.ox, bw = pw - 20, lx = -pw + 10, rx = W + 10, bh = Math.min(120, Math.floor((LAY.ch - 116) / 4)), bot = LAY.ch - 10;
     ctx.fillRect(-pw, 0, pw, H); ctx.fillRect(W, 0, pw, H);
     ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#f3ece2';
-    ctx.fillText('Angle ' + Math.round(src.ang) + '\u00b0', lx + bw / 2, 30); ctx.fillText('Power ' + Math.round(src.pow), lx + bw / 2, 52);
+    const cap = powCap();   // the strip that showed "(max N)" isn't drawn in the battle view, so the cap shows here
+    fitText('Angle ' + Math.round(src.ang) + '\u00b0', lx + bw / 2, 30, bw - 4, 18, 'bold'); fitText('Power ' + Math.round(src.pow) + (cap < 100 ? ' / ' + cap : ''), lx + bw / 2, 52, bw - 4, 18, 'bold');
     powerMeter(lx + 6, 60, bw - 12, 9, src.pow, powCap());
     const steer = !mine && myRocket();
     button(lx, 76, bw, bh, steer ? 'Steer left' : 'Aim left', null, steer ? '' : sty, mine || steer ? 'angL' : null);
     button(lx, 76 + (bh + 10), bw, bh, steer ? 'Steer right' : 'Aim right', null, steer ? '' : sty, mine || steer ? 'angR' : null);
     button(lx, 76 + 2 * (bh + 10), bw, bh, 'Power +', null, sty, mine ? 'powUp' : null);
     button(lx, 76 + 3 * (bh + 10), bw, bh, 'Power -', null, sty, mine ? 'powDn' : null);
-    ctx.textAlign = 'center'; ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = w.color; fitText(w.name, rx + 42 + (bw - 46) / 2, 34, bw - 52, 17, 'bold');
-    ctx.fillStyle = '#a99d90'; fitText(n < 0 ? 'unlimited' : n + ' left', rx + 42 + (bw - 46) / 2, 58, bw - 52, 14, '');
-    infoBadge(rx + 22, 40, 15); uiButtons.push({ x: rx, y: 6, w: bw, h: 64, act: () => { infoFor = { wi: src.wi | 0 }; } });
+    ctx.textAlign = 'center';
+    if (bw >= 150) {
+      ctx.fillStyle = w.color; fitText(w.name, rx + 42 + (bw - 46) / 2, 34, bw - 52, 17, 'bold');
+      ctx.fillStyle = '#a99d90'; fitText(n < 0 ? 'unlimited' : n + ' left', rx + 42 + (bw - 46) / 2, 58, bw - 52, 14, '');
+      infoBadge(rx + 22, 40, 15);
+    } else {   // narrow panel: the weapon name gets the whole width, on two lines if it needs them
+      const lines = twoLines(w.name, bw - 6, 17, 13);
+      ctx.fillStyle = w.color; ctx.font = 'bold ' + lines.fs + 'px sans-serif';
+      lines.t.forEach((ln, k) => ctx.fillText(ln, rx + bw / 2, (lines.t.length > 1 ? 24 : 34) + k * (lines.fs + 2)));
+      ctx.fillStyle = '#a99d90'; fitText((n < 0 ? 'unlimited' : n + ' left') + '  \u24d8', rx + bw / 2, 64, bw - 6, 13, '');
+    } uiButtons.push({ x: rx, y: 6, w: bw, h: 64, act: () => { infoFor = { wi: src.wi | 0 }; } });
     button(rx, 76, bw, 100, 'Prev weapon', mine ? () => cycleWeapon(-1) : null, sty);
     button(rx, 186, bw, 100, 'Next weapon', mine ? () => cycleWeapon(1) : null, sty);
-    if (mine && S.slots[cur.i].kind === 'human') { helpButton(rx, 296, bw, 60); button(rx, 366, bw, 224, 'FIRE', doFire, 'primary'); }
-    else button(rx, 300, bw, 290, mine ? 'FIRE' : 'Wait', mine ? doFire : null, mine ? 'primary' : 'off');
+    if (mine && S.slots[cur.i].kind === 'human') { helpButton(rx, 296, bw, 60); fireButton(rx, 366, bw, bot - 366); }
+    else if (mine) fireButton(rx, 300, bw, bot - 300);
+    else button(rx, 300, bw, bot - 300, 'Wait', null, 'off');
     if (!mine && who) { ctx.font = '15px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center'; ctx.fillText(who.name + "'s turn", rx + bw / 2, 490); }
   } else {
     const ph = LAY.ch - H, top = H;
@@ -2432,7 +2494,7 @@ function drawPad() {
     button(gap, y, bw, bh, steer ? 'Steer left' : 'Aim left', null, steer ? '' : sty, mine || steer ? 'angL' : null); button(gap * 2 + bw, y, bw, bh, steer ? 'Steer right' : 'Aim right', null, steer ? '' : sty, mine || steer ? 'angR' : null); y += bh + gap;
     button(gap, y, bw, bh, 'Power -', null, sty, mine ? 'powDn' : null); button(gap * 2 + bw, y, bw, bh, 'Power +', null, sty, mine ? 'powUp' : null); y += bh + gap;
     button(gap, y, qw, bh, 'Prev', mine ? () => cycleWeapon(-1) : null, sty); button(gap * 2 + qw, y, qw, bh, 'Next', mine ? () => cycleWeapon(1) : null, sty);
-    button(gap * 3 + qw * 2, y, qw * 2, bh, mine ? 'FIRE' : (who ? who.name + "'s turn" : 'Wait'), mine ? doFire : null, mine ? 'primary' : 'off');
+    if (mine) fireButton(gap * 3 + qw * 2, y, qw * 2, bh); else button(gap * 3 + qw * 2, y, qw * 2, bh, who ? who.name + "'s turn" : 'Wait', null, 'off');
     if (mine) { ctx.save(); frameT(); helpButton(W - 220, FLOOR - 52, 212, 44); ctx.restore(); }
     y += bh + gap;
     if (isTouch && y + 40 < LAY.ch) { ctx.font = '24px sans-serif'; ctx.fillStyle = '#8a7f74'; ctx.textAlign = 'center'; ctx.fillText('Turn your phone sideways for a bigger view.', W / 2, Math.min(LAY.ch - 24, y + 44)); }
@@ -2513,6 +2575,11 @@ function drawExtras() {
   }
 }
 function draw(dt) {
+  // before drawing: redo the layout when a round starts or ends, and when the screen changed size without the browser saying so
+  // (some phones do that when they turn); both checks are a comparison, so nothing happens when nothing changed
+  const bv = S.mode === 'play' || S.mode === 'roundEnd' || S.mode === 'matchEnd';
+  if (bv !== battleView) { battleView = bv; resize(); }
+  else if (viewSize() !== sizeSeen) resize();
   nameSpot = null;
   drawScreen(dt);
   frameT(); drawCallout(); clipButton();
@@ -2666,5 +2733,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, trail: id => trails.get(id), fsNote: () => fsNote, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, BOT_SKILL, botPlan: (t, level) => { const o = S.botLevel; S.botLevel = level; try { return planBot(t); } finally { S.botLevel = o; } }, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
+  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, BOT_SKILL, botPlan: (t, level) => { const o = S.botLevel; S.botLevel = level; try { return planBot(t); } finally { S.botLevel = o; } }, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice(), firing: () => firing() };
 })();
