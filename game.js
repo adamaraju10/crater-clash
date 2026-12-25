@@ -620,7 +620,7 @@ function packState(withSurf) {
     slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
     tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, sight: t.sight ? 1 : 0, dflash: t.dflash > 0 ? 1 : 0 })),
     stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, sights: st.sights || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
-    helpTurn: S.helpTurn, botLevel: S.botLevel, hk: NET.role === 'host' ? NET.hostKey : undefined, sudden: !!S.sudden, trade: S.trade, tradeNote: S.tradeNote,
+    helpTurn: S.helpTurn, botLevel: S.botLevel, hk: NET.role === 'host' ? NET.hostKey : undefined, sudden: !!S.sudden, oorLeft: S.oorLeft || 0, roundDraw: !!S.roundDraw, trade: S.trade, tradeNote: S.tradeNote,
     proj: S.proj.map(p => p.w.kind === 'guided' ? { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind, f: Math.round(p.fuel * 10) / 10, o: p.owner ? p.owner.i : -1 } : { id: p.id, x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), c: p.w.color, k: p.w.kind }),
     booms: S.booms.map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), r: b.r, t: r1(b.t * 10) / 10, dur: b.dur, nuke: b.nuke, color: b.color, kill: b.kill, ring: b.ring, swirl: b.swirl, quake: b.quake })),
     flames: S.flames.map(f => ({ id: f.id, x0: f.x0 | 0, x1: f.x1 | 0, t: r1(f.t) })),
@@ -638,7 +638,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'reacts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'reacts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'oorLeft', 'roundDraw', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -737,18 +737,79 @@ function startRound() {
   S.proj = []; S.booms = []; S.flames = []; S.clouds = []; S.marks = []; S.timers = []; S.bolts = []; S.pops = []; S.texts = []; S.slow = 1;
   S.wind = Math.round(rand(-1, 1) * WIND_MAX[S.cur.wind]);
   S.turn = S.round % S.tanks.length; S.turnNo++; S.phase = 'aim'; S.bot = null; S.waitT = 0;
-  S.roundWinner = -1; S.mode = 'play'; S.quiet = 0; S.sudden = false; S.roundTurns = 0; S.hpSum = -1;
+  S.roundWinner = -1; S.mode = 'play'; S.quiet = 0; S.sudden = false; S.roundTurns = 0; S.hpSum = -1; S.oorLeft = 0; S.roundDraw = false;
   const by = TOP + (S.tanks.length > 6 ? 80 : 60);   // below the health strip (two rows past 6 players)
   addText(W / 2, by, 'Round ' + (S.round + 1) + ' of ' + S.rounds, '#ffd34d', 3.5);
   addText(W / 2, by + 22, settingsText(S.cur), '#8fe9ff', 3.5);
 }
+// ---- Out of range: when no living tank can reach any other, everyone gets one last turn, then the round is a draw.
+// "Reach" is judged generously so a round is never called off while a hit is still possible: every angle, at the
+// tank's own top power (and a few lower powers), with the strongest wind this round's setting allows either way,
+// with walls, the ceiling and wrap counted, and with hills ignored (they can be dug or blown away). Every weapon the
+// tank holds counts with its own blast size; shells that travel along the ground or steer themselves always count as reaching.
+const REACH_ALWAYS = ['roll', 'skip', 'drill', 'seek', 'guided', 'bounce'];
+const REACH_AREA = { fire: 100, acid: 105, shove: 130, vortex: 160, storm: 270, quake: 230 };
+function reachOf(w) { if (REACH_ALWAYS.includes(w.kind)) return Infinity; if (!(w.dmg > 0)) return 0; return REACH_AREA[w.kind] || w.r + TR + 8; }
+function pathNear(x, y, vx, vy, wind, R, split, targets) {   // does this shell's open-air path come within R of a target?
+  for (let k = 0; k < 1400; k++) {
+    vx += wind * WINDK * STEP; vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    if (S.cur.edges === 'bounce' && y < TOP && vy < 0) { y = 2 * TOP - y; vy = -vy * 0.85; }
+    if (x < 0 || x >= W) {
+      if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
+      else if (S.cur.edges === 'bounce') { x = clamp(x < 0 ? -x : 2 * (W - 1) - x, 0, W - 1); vx = -vx * 0.85; }
+      else return false;
+    }
+    if (split && vy > 0) {   // Cluster Bomb and Triple Nuke: follow each piece from the top of the arc
+      for (const [dvx, dvy] of split.parts) if (pathNear(x, y, vx + dvx, vy + dvy, wind, split.R, null, targets)) return true;
+      return false;
+    }
+    for (const o of targets) if (Math.hypot(o.x - x, o.y - 7 - y) < R) return true;
+    if (y > FLOOR + 30) return false;
+  }
+  return false;
+}
+function canReach(t, targets) {
+  const st = S.stock[t.i]; if (!st || !targets.length) return false;
+  let R = 0; const splits = [];
+  WEAPONS.forEach((w, wi) => {
+    if (!hasAmmo(st.ammo[wi])) return;
+    if (w.kind === 'cluster') splits.push({ R: CLUSTER_CHILD.r + TR + 8, parts: [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].flatMap(k => [[k * 34, -20], [k * 34, 30]]) });
+    else if (w.kind === 'triple') splits.push({ R: WARHEAD.r + TR + 8, parts: [[-70, 0], [0, 0], [70, 0]] });
+    else R = Math.max(R, reachOf(w));
+  });
+  if (R === Infinity) return true;
+  // quick bound first: the farthest any shell could travel sideways, or climb, at full launch speed in both directions
+  // with the strongest wind; a target past that is out of reach in any edge setting, so no paths need tracing for it
+  const top0 = maxPow(t), v0 = top0 * VS, wmax = (WIND_MAX[S.cur.wind] || 0) * WINDK, y0 = t.y - 13;
+  const T = (v0 + Math.sqrt(v0 * v0 + 2 * S.g * Math.max(0, FLOOR + 30 - y0))) / S.g, spread = splits.length ? 85 * T : 0;
+  const Rall = Math.max(R, ...splits.map(sp => sp.R)), D = v0 * T + 0.5 * wmax * T * T + spread + 18, apex = y0 - v0 * v0 / (2 * S.g) - 18;
+  targets = targets.filter(o => { const dx = Math.abs(o.x - t.x), gap = S.cur.edges === 'wrap' ? Math.min(dx, W - dx) : dx; return gap <= D + Rall && o.y - 7 >= apex - Rall; });
+  if (!targets.length) return false;
+  const top = top0, pows = [...new Set([top, top * 0.75, top * 0.5, top * 0.3].map(v => Math.max(5, Math.round(v))))];
+  const wm = WIND_MAX[S.cur.wind] || 0, winds = wm ? [wm, -wm, 0] : [0];
+  for (const wind of winds) for (const pow of pows) for (let ang = 0; ang <= 180; ang++) {
+    const a = ang * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), x = t.x + c * 18, y = t.y - 13 - sn * 18, vx = c * pow * VS, vy = -sn * pow * VS;
+    if (R > 0 && pathNear(x, y, vx, vy, wind, R, null, targets)) return true;
+    for (const sp of splits) if (pathNear(x, y, vx, vy, wind, 0, sp, targets)) return true;
+  }
+  return false;
+}
+function allOutOfRange(alive) {   // strongest tanks first, so the usual answer (someone can reach) comes quickly
+  return alive.slice().sort((a, b) => maxPow(b) - maxPow(a)).every(t => !canReach(t, alive.filter(o => o !== t)));
+}
 function nextTurn() {
   const alive = S.tanks.filter(t => t.alive);
   if (alive.length <= 1) { endRound(); return; }
+  if (!S.sudden) {   // before sudden death: a round where nobody can reach anybody ends as a draw after one last turn each
+    if (allOutOfRange(alive)) {
+      if (!(S.oorLeft > 0)) { S.oorLeft = alive.length; addText(W / 2, TOP + 60, 'Out of range! Nobody can reach anybody. One last turn each, then the round is a draw.', '#8fe9ff', 4, true); }
+      else if (--S.oorLeft <= 0) { S.roundDraw = true; endRound(); return; }
+    } else if (S.oorLeft > 0) { S.oorLeft = 0; addText(W / 2, TOP + 60, 'Back in range: the round goes on', '#8fe9ff', 3); }
+  }
   // No one hurt for a while (hurt tanks can't fire far): lift the power limit, and end a round that drags on far too long.
   const hpSum = alive.reduce((a, t) => a + t.hp + (t.shield || 0), 0);
   S.quiet = hpSum < S.hpSum - 0.5 ? 0 : (S.quiet || 0) + 1; S.hpSum = hpSum; S.roundTurns = (S.roundTurns || 0) + 1;
-  if (!S.sudden && S.quiet >= alive.length * 2 + 2) { S.sudden = true; addText(W / 2, TOP + 60, 'Sudden death: everyone fires at full power', '#ff8a5c', 3.5, true); }
+  if (!S.sudden && !(S.oorLeft > 0) && S.quiet >= alive.length * 2 + 2) { S.sudden = true; addText(W / 2, TOP + 60, 'Sudden death: everyone fires at full power', '#ff8a5c', 3.5, true); }
   if (S.roundTurns >= 90) { S.timeUp = true; endRound(); return; }
   if (S.marks.length || S.timers.length) { dropStrikes(); return; }   // marked spots and time bombs go off before the next player aims
   for (const c of S.clouds) if (c.turns > 0) { c.turns--; c.rainT = 2.2; }
@@ -769,21 +830,26 @@ function dropStrikes() {
 }
 function endRound() {
   const alive = S.tanks.filter(t => t.alive);
-  const w = alive.length === 1 ? alive[0] : S.timeUp && alive.length ? alive.slice().sort((a, b) => b.hp - a.hp)[0] : null;
+  const draw = !!S.roundDraw && alive.length > 1;
+  const w = draw ? null : alive.length === 1 ? alive[0] : S.timeUp && alive.length ? alive.slice().sort((a, b) => b.hp - a.hp)[0] : null;
+  const share = draw ? Math.round(150 / alive.length) : 0;   // a draw: the $150 win bonus is split among the tanks still standing
+  if (draw) addText(W / 2, TOP + 60, 'Out of range: the round is a draw. The $150 bonus is split, $' + share + ' each.', '#8fe9ff', 4, true);
+  S.roundDraw = draw; S.oorLeft = 0;
   if (S.timeUp && w) addText(W / 2, TOP + 60, "Time's up! " + S.slots[w.i].name + ' has the most health left.', '#ffd34d', 3.5);
   S.timeUp = false;
   S.roundWinner = w ? w.i : -1;
   for (const t of S.tanks) {
     const st = S.stock[t.i];
-    st.earn = 50 + Math.min(250, Math.round(t.rdmg)) + t.rkills * 100 + (w === t ? 150 : 0) + (t.rbonus || 0);
+    st.earn = 50 + Math.min(250, Math.round(t.rdmg)) + t.rkills * 100 + (w === t ? 150 : 0) + (draw && t.alive ? share : 0) + (t.rbonus || 0);
     st.cash += st.earn;
   }
   if (w) { S.stock[w.i].wins++; commentary(w.hp < 15 ? 'lowWin' : 'lastStanding', w, null); }
   S.endT = 0; S.proj = []; S.flames = []; S.clouds = []; S.marks = []; S.timers = []; S.pops = []; S.slow = 1;
   if (S.round + 1 >= S.rounds) {
     let best = -1, bs = -1;
-    for (const t of S.tanks) { const st = S.stock[t.i], sc = st.wins * 10000 + st.kills * 100 + st.dmg / 10; if (sc > bs) { bs = sc; best = t.i; } }
-    S.matchWinner = best; S.mode = 'matchEnd'; sfx.win(); countMatch('end');
+    let tie = false;
+    for (const t of S.tanks) { const st = S.stock[t.i], sc = st.wins * 10000 + st.kills * 100 + st.dmg / 10; if (sc > bs) { bs = sc; best = t.i; tie = false; } else if (sc === bs) tie = true; }
+    S.matchWinner = tie ? -1 : best; S.mode = 'matchEnd'; sfx.win(); countMatch('end');
   } else { S.mode = 'roundEnd'; sfx.beep(660); }
 }
 function refillKit() {   // the standard kit comes back after every round, before the shop, so purchases add on top
@@ -2611,6 +2677,10 @@ function drawScreen(dt) {
   ctx.restore();
   frameT();
   drawHUD();
+  if (S.mode === 'play' && S.oorLeft > 0) {   // the last turns before an out-of-range draw
+    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.7)'; rr(W / 2 - 230, FLOOR - 34, 460, 26, 6); ctx.fill();
+    ctx.fillStyle = '#8fe9ff'; ctx.fillText('Out of range: ' + S.oorLeft + (S.oorLeft === 1 ? ' last turn' : ' last turns') + ', then the round is a draw', W / 2, FLOOR - 16);
+  }
   drawBar();
   drawPad();
   drawExtras();
@@ -2639,7 +2709,8 @@ function drawScreen(dt) {
       else { ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center'; ctx.fillText('Waiting for the host.', W / 2, 440); }
     } else {
       const w = S.roundWinner;
-      bigText(w >= 0 ? S.slots[w].name.toUpperCase() + ' TAKES ROUND ' + (S.round + 1) : 'NOBODY SURVIVED ROUND ' + (S.round + 1), 130, 44, w >= 0 ? PL[w].color : '#fff');
+      bigText(w >= 0 ? S.slots[w].name.toUpperCase() + ' TAKES ROUND ' + (S.round + 1) : S.roundDraw ? 'ROUND ' + (S.round + 1) + ' IS A DRAW' : 'NOBODY SURVIVED ROUND ' + (S.round + 1), 130, 44, w >= 0 ? PL[w].color : S.roundDraw ? '#8fe9ff' : '#fff');
+      if (S.roundDraw) { ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#8fe9ff'; ctx.textAlign = 'center'; ctx.fillText('Out of range: nobody could reach anybody, so the $150 bonus was split.', W / 2, 160); }
       standings(180);
       ctx.font = '14px sans-serif'; ctx.fillStyle = '#a99d90'; ctx.textAlign = 'center';
       ctx.fillText(host ? (isTouch ? 'Tap to go to the shop' : 'Enter to go to the shop') : 'The shop opens in a moment.', W / 2, 440);
@@ -2733,5 +2804,5 @@ requestAnimationFrame(frame);
 // small hook for automated tests
 window.CC = { S, NET, get mode() { return S.mode; }, trail: id => trails.get(id), fsNote: () => fsNote, start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
-  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, BOT_SKILL, botPlan: (t, level) => { const o = S.botLevel; S.botLevel = level; try { return planBot(t); } finally { S.botLevel = o; } }, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice(), firing: () => firing() };
+  hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, BOT_SKILL, botPlan: (t, level) => { const o = S.botLevel; S.botLevel = level; try { return planBot(t); } finally { S.botLevel = o; } }, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice(), firing: () => firing(), outOfRange: () => allOutOfRange(S.tanks.filter(t => t.alive)) };
 })();
