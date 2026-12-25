@@ -1167,7 +1167,7 @@ function simLand(t, angDeg, pow) {
   const a = angDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   let x = t.x + c * 18, y = t.y - 13 - s * 18, vx = c * pow * VS, vy = -s * pow * VS;
   for (let k = 0; k < 1300; k++) {
-    vx += S.wind * WINDK * STEP; vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    vx = windPush(vx, STEP); vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
     if (S.cur.edges === 'bounce' && y < TOP && vy < 0) { y = 2 * TOP - y; vy = -vy * 0.85; }
     if (x < 0 || x >= W) {
       if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
@@ -1332,7 +1332,7 @@ function predictPath(t, ang, pow) {   // the same steps as a real shell, ignorin
   const a = ang * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), pts = [];
   let x = t.x + c * 18, y = t.y - 13 - sn * 18, vx = c * pow * VS, vy = -sn * pow * VS;
   for (let k = 0; k < 1300; k++) {
-    vx += S.wind * WINDK * STEP; vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    vx = windPush(vx, STEP); vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
     if (S.cur.edges === 'bounce' && y < TOP && vy < 0) { y = 2 * TOP - y; vy = -vy * 0.85; }
     if (x < 0 || x >= W) {
       if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
