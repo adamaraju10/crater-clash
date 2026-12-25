@@ -1110,6 +1110,11 @@ function stepProj(p, dt) {
     for (let k = 0; k < 6; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + (k - 2.5) * 34, vy: p.vy + rand(-20, 30), w: CLUSTER_CHILD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true, shot: p.shot });
     return;
   }
+  const sub = Math.ceil(Math.hypot(p.vx, p.vy) * dt / 4);   // fast shells: check the points between steps so they can't skip through thin ground or a tank
+  for (let k = 1; k < sub; k++) {
+    const sx = clamp(p.x - p.vx * dt * (1 - k / sub), 0, W - 1), sy = p.y - p.vy * dt * (1 - k / sub);
+    if (sy >= S.surf[sx | 0] || S.tanks.some(t => t.alive && t !== p.safe && (t !== p.owner || p.age > 0.3) && Math.hypot(t.x - sx, t.y - 7 - sy) < TR)) { p.x = sx; p.y = sy; break; }
+  }
   for (const t of S.tanks) if (t.alive && t !== p.safe && (t !== p.owner || p.age > 0.3) && Math.hypot(t.x - p.x, t.y - 7 - p.y) < TR) { hitTank(p, t); return; }
   const s = S.surf[p.x | 0];
   if (p.y >= s || p.y >= FLOOR) {
