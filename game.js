@@ -606,7 +606,7 @@ function send(msg) { if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(ms
 
 function packState(withSurf) {
   return {
-    mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase,
+    mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase, aimT: Math.round((S.aimT || 0) * 10) / 10,
     slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
     tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, sight: t.sight ? 1 : 0, dflash: t.dflash > 0 ? 1 : 0 })),
     stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, sights: st.sights || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
@@ -628,7 +628,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'reacts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'reacts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'trade', 'tradeNote', 'aimT']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -1009,6 +1009,7 @@ function hitTank(p, t, y) {
 }
 function fire(t) {
   if (S.mode !== 'play' || S.phase !== 'aim' || S.tanks[S.turn] !== t || !t.alive) return;
+  if (S.slots[t.i]) S.slots[t.i].missed = 0;
   const st = S.stock[t.i];
   if (!hasAmmo(st.ammo[t.wi])) t.wi = 0;
   if (st.ammo[t.wi] > 0) st.ammo[t.wi]--;
@@ -1250,6 +1251,15 @@ function update(dt) {
     if (b.t > 1.35) fire(cur);
   }
   if (S.phase === 'aim' && (!cur || !cur.alive)) nextTurn();
+  if (NET.role === 'host' && S.phase === 'aim' && cur && cur.alive && S.slots[cur.i].kind === 'human') {   // turn timer for online games: 45 s, then the turn is skipped; 2 skips in a row and a bot takes over
+    S.aimT = (S.aimT || 0) + dt;
+    if (S.aimT >= 45) {
+      const sl = S.slots[cur.i]; sl.missed = (sl.missed || 0) + 1; S.aimT = 0;
+      addText(cur.x, cur.y - 40, sl.missed >= 2 ? 'a bot takes over' : 'out of time, turn skipped', '#cccccc');
+      if (sl.missed >= 2) { sl.kind = 'bot'; sl.owner = 'local'; }
+      nextTurn();
+    }
+  } else S.aimT = 0;
 
   for (const p of S.proj) if (!p.dead) stepProj(p, dt);
   S.proj = S.proj.filter(p => !p.dead);
@@ -1924,6 +1934,7 @@ function drawHUD() {
     const nw = ctx.measureText(s.name + "'s turn").width;
     ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90';
     const online = s.online || (s.owner && s.owner !== 'local');
+    if (s.kind === 'human' && NET.role !== 'local' && S.phase === 'aim' && S.aimT > 35) { ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = '#ff6b5c'; ctx.fillText(Math.ceil(45 - S.aimT), W / 2, TOP + 80); ctx.restore(); }   // last 10 seconds of the turn timer
     if (tx + nw + 100 < W / 2 - 40) ctx.fillText(s.kind === 'bot' ? 'bot is aiming' : isMine(cur.i) ? (NET.role === 'local' ? '' : 'your turn') : online ? 'playing online' : '', tx + 8 + nw, 27);
   }
   // everyone's health, always visible
