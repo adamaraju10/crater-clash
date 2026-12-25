@@ -175,8 +175,9 @@ INFO.rebound = ['A spring that switches on at the start of the next round. The f
 const DEFLECT_R = 80;
 const AIM_HELP_PER_GAME = 2;   // dotted path for the first half of the shot, at most twice per player per game
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
-// a hurt tank can't fire as hard, gently: full health keeps 100 power, half health 80, never under 60
-const maxPow = t => t ? S.sudden ? 100 : clamp(Math.ceil(60 + 0.4 * Math.ceil(t.hp)), 60, 100) : 100;   // from the health number shown, so every screen agrees
+// a hurt tank can't shoot as far: its reach shrinks in step with its health. Top power is 100 x the square root of
+// health/100 (87 at 75 health, 71 at half, 50 at a quarter), never under 40
+const maxPow = t => t ? S.sudden ? 100 : clamp(Math.ceil(100 * Math.sqrt(Math.max(0, Math.ceil(t.hp)) / 100)), 40, 100) : 100;   // reach (which grows with power squared) follows health; from the health number shown, so every screen agrees
 const SHOP = WEAPONS.slice(1).map((w, k) => ({ type: 'w', wi: k + 1, id: w.id, name: w.name, price: w.price, desc: w.desc }))
   .concat(ITEMS.map(it => ({ type: 'i', id: it.id, name: it.name, price: it.price, desc: it.desc })));
 const hasAmmo = n => n < 0 || n > 0;
