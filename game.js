@@ -11,7 +11,13 @@ const STEP = 1 / 60, VS = 8.2, WINDK = 6, TR = 11;
 const OPTS = { wind: ['off', 'calm', 'normal', 'wild'], gravity: ['moon', 'normal', 'heavy'], hills: ['flat', 'rolling', 'mountains'], edges: ['open', 'bounce', 'wrap'] };
 const SET_LABEL = { wind: 'Wind', gravity: 'Gravity', hills: 'Hills', edges: 'Screen edges' };
 const WIND_MAX = { off: 0, calm: 4, normal: 12, wild: 24 }, WIND_STEP = { off: 0, calm: 1, normal: 4, wild: 8 };
-function windPush(vx, dt) { const top = S.wind * 12, nv = vx + S.wind * WINDK * dt; return S.wind > 0 ? (vx >= top ? vx : Math.min(top, nv)) : S.wind < 0 ? (vx <= top ? vx : Math.max(top, nv)) : vx; }   // wind pushes a shell up to the wind's own speed, then stops
+// Wind limit (from pull request #6): shells hang in the air about twice as long under moon gravity, so wind pushed them
+// several screens sideways there. Below normal gravity the wind's push is scaled down by (gravity / normal) squared, so a
+// shot drifts about as far on the moon as it does under normal gravity. Normal and heavy gravity are exactly as before.
+// Every flight uses this: real shells, bot aiming, the aim lines, an online player's drawing and the out of range check.
+function windScale() { return S.g < GRAV.normal ? (S.g / GRAV.normal) * (S.g / GRAV.normal) : 1; }
+function windAcc(w) { return (w === undefined ? S.wind : w) * WINDK * windScale(); }
+function windPush(vx, dt) { return vx + windAcc() * dt; }
 const GRAV = { moon: 170, normal: 380, heavy: 600 };
 const STORE_KEY = 'craterclash.settings.v2';
 // Address of the Cloudflare Worker that runs online rooms (see worker/). Empty means online play is off.
@@ -186,7 +192,8 @@ INFO.coat = ['A heat-proof coat that switches on at the start of the next round 
 INFO.sight = ['For the whole next round, a dotted line shows where every shot of yours will go, all the way to where it lands, with wind, gravity and wall bounces counted. Only you see it. It does not use up your 2 free Aim helps, and bots never buy it.', 'Full aim line for a round'];
 INFO.rebound = ['A spring that switches on at the start of the next round. The first enemy shell that hits your tank directly bounces back the way it came, as your shell now. Rolling and tunnelling shells and Time Bombs are not bounced. The R by your tank shows it is ready.', 'Bounces back one direct hit'];
 const DEFLECT_R = 80;
-const AIM_HELP_PER_GAME = 2;   // dotted path for the first half of the shot, at most twice per player per game
+const AIM_HELP_PER_GAME = 2;
+const TURN_TIME = 45;   // seconds a person has to take a turn in an online game   // dotted path for the first half of the shot, at most twice per player per game
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
 // a hurt tank can't shoot as hard: top power equals its health, one to one (5 is the lowest power anyone can set)
 const maxPow = t => t ? S.sudden ? 100 : clamp(Math.ceil(t.hp), 5, 100) : 100;   // reach (which grows with power squared) follows health; from the health number shown, so every screen agrees
@@ -455,6 +462,12 @@ function dropConn(conn) {
   conn.slot = -1;
 }
 function hostMsg(slot, d) {
+  const me = S.slots[slot];
+  if (me && me.idle && ['back', 'aim', 'fire', 'help', 'steer', 'react'].includes(d.t)) {   // the away player is back: their turns are theirs again
+    me.idle = false; me.missed = 0;
+    const c = S.tanks[S.turn]; if (S.mode === 'play' && S.phase === 'aim' && c && c.i === slot) { S.bot = null; S.aimT = 0; }
+    addText(W / 2, TOP + 60, me.name + ' is back', '#ffffff', 2.5);
+  }
   const t = S.tanks[S.turn];
   const myTurn = S.mode === 'play' && S.phase === 'aim' && t && t.i === slot && t.alive;
   if ((d.t === 'aim' || d.t === 'fire') && myTurn) {
@@ -618,7 +631,7 @@ function send(msg) { if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(ms
 function packState(withSurf) {
   return {
     mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase, aimT: Math.round((S.aimT || 0) * 10) / 10,
-    slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
+    slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local', idle: s.idle ? 1 : 0 })),
     tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, sight: t.sight ? 1 : 0, dflash: t.dflash > 0 ? 1 : 0 })),
     stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, sights: st.sights || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
     helpTurn: S.helpTurn, botLevel: S.botLevel, hk: NET.role === 'host' ? NET.hostKey : undefined, sudden: !!S.sudden, oorLeft: S.oorLeft || 0, roundDraw: !!S.roundDraw, trade: S.trade, tradeNote: S.tradeNote,
@@ -753,7 +766,7 @@ const REACH_AREA = { fire: 100, acid: 105, shove: 130, vortex: 160, storm: 270, 
 function reachOf(w) { if (REACH_ALWAYS.includes(w.kind)) return Infinity; if (!(w.dmg > 0)) return 0; return REACH_AREA[w.kind] || w.r + TR + 8; }
 function pathNear(x, y, vx, vy, wind, R, split, targets) {   // does this shell's open-air path come within R of a target?
   for (let k = 0; k < 1400; k++) {
-    vx += wind * WINDK * STEP; vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    vx += windAcc(wind) * STEP; vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
     if (S.cur.edges === 'bounce' && y < TOP && vy < 0) { y = 2 * TOP - y; vy = -vy * 0.85; }
     if (x < 0 || x >= W) {
       if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
@@ -781,7 +794,7 @@ function canReach(t, targets) {
   if (R === Infinity) return true;
   // quick bound first: the farthest any shell could travel sideways, or climb, at full launch speed in both directions
   // with the strongest wind; a target past that is out of reach in any edge setting, so no paths need tracing for it
-  const top0 = maxPow(t), v0 = top0 * VS, wmax = (WIND_MAX[S.cur.wind] || 0) * WINDK, y0 = t.y - 13;
+  const top0 = maxPow(t), v0 = top0 * VS, wmax = Math.abs(windAcc(WIND_MAX[S.cur.wind] || 0)), y0 = t.y - 13;
   const T = (v0 + Math.sqrt(v0 * v0 + 2 * S.g * Math.max(0, FLOOR + 30 - y0))) / S.g, spread = splits.length ? 85 * T : 0;
   const Rall = Math.max(R, ...splits.map(sp => sp.R)), D = v0 * T + 0.5 * wmax * T * T + spread + 18, apex = y0 - v0 * v0 / (2 * S.g) - 18;
   targets = targets.filter(o => { const dx = Math.abs(o.x - t.x), gap = S.cur.edges === 'wrap' ? Math.min(dx, W - dx) : dx; return gap <= D + Rall && o.y - 7 >= apex - Rall; });
@@ -860,7 +873,7 @@ function goShop() {
   if (S.mode !== 'roundEnd') return;
   refillKit();
   S.shopPending = [];
-  for (const t of S.tanks) { const s = S.slots[t.i]; if (s.kind === 'bot') botShop(t.i); else if (s.kind === 'human') S.shopPending.push(t.i); }
+  for (const t of S.tanks) { const s = S.slots[t.i]; if (s.kind === 'bot') botShop(t.i); else if (s.kind === 'human' && !s.idle) S.shopPending.push(t.i); }   // an away player doesn't hold up the shop
   for (const i of activeSlots()) if (!S.tanks.some(t => t.i === i) && S.slots[i].kind === 'human') S.shopPending.push(i);
   S.mode = 'shop';
   if (!S.shopPending.length) nextRound();
@@ -1114,6 +1127,47 @@ function edgeWrapBounce(p) {
   if (S.cur.edges === 'bounce') { p.x = p.x < 0 ? -p.x : 2 * (W - 1) - p.x; p.x = clamp(p.x, 0, W - 1); p.vx = -p.vx * 0.85; return true; }
   return false;
 }
+// Fast shells (from pull request #8): a shell can move 15 to 20 pixels a step, so the points in between are checked too,
+// the ground at every pixel column it crosses and tanks about every 4 pixels, along the path the step really took: past the ceiling and walls it is folded back the same way the
+// step is (and carried round with wrap edges), so nothing is checked on the wrong side. The end point keeps its usual checks.
+// Flights don't change; a shell only stops sooner where it used to skip through thin ground or a tank.
+function foldPt(x, y, up) {
+  let fx = false, fy = false;
+  if (up && S.cur.edges === 'bounce' && y < TOP) { y = 2 * TOP - y; fy = true; }
+  if (x < 0 || x >= W) {
+    if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
+    else if (S.cur.edges === 'bounce') { x = clamp(x < 0 ? -x : 2 * (W - 1) - x, 0, W - 1); fx = true; }
+    else return null;   // open edges: it has left the map
+  }
+  return [x, y, fx, fy];
+}
+function sweep(x0, y0, x1, y1, up, tankAt) {   // first point between two steps that meets the ground or (tankAt) a tank, or null
+  const adx = x1 > x0 ? x1 - x0 : x0 - x1, ady = y1 > y0 ? y1 - y0 : y0 - y1;
+  if (x0 >= 0 && x1 >= 0 && x0 < W && x1 < W && y0 >= TOP && y1 >= TOP && adx <= 2 * LOW_R) {   // quick answer for the usual step high above everything
+    if (lowV !== S.terrV || !lowMin) lowAround(0);
+    const mx = (x0 + x1) / 2;
+    if ((y0 > y1 ? y0 : y1) < lowMin[mx | 0]) {
+      if (!tankAt) return null;
+      const my = (y0 + y1) / 2, r = (adx + ady) / 2 + TR + 1;
+      let near = false; for (const t of S.tanks) if (t.alive && Math.abs(t.x - mx) < r && Math.abs(t.y - 7 - my) < r) { near = true; break; }
+      if (!near) return null;
+    }
+  }
+  const len = Math.hypot(adx, ady), nt = Math.ceil(len / 4), n = Math.max(nt, Math.ceil(adx)), every = Math.max(1, Math.floor(n / Math.max(1, nt)));
+  for (let k = 1; k < n; k++) {
+    const f = k / n, q = foldPt(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, up); if (!q) return null;
+    if (groundHit(q[0], q[1]) || (tankAt && k % every === 0 && tankAt(q[0], q[1]))) return q;
+  }
+  return null;
+}
+// the highest ground within LOW_R columns of each column, rebuilt when the ground changes, so most steps need no checks
+const LOW_R = 12; let lowMin = null, lowV = -1;
+function lowAround(x) {
+  if (lowV !== S.terrV || !lowMin) { lowV = S.terrV; lowMin = new Float32Array(W); for (let c = 0; c < W; c++) { let m = FLOOR; for (let d = -LOW_R - 1; d <= LOW_R + 1; d++) { const v = S.surf[clamp(c + d, 0, W - 1)]; if (v < m) m = v; } lowMin[c] = m; } }
+  return lowMin[clamp(x | 0, 0, W - 1)];
+}
+const anyTankAt = (x, y) => { for (const o of S.tanks) if (o.alive && Math.abs(o.x - x) < TR && Math.hypot(o.x - x, o.y - 7 - y) < TR) return true; return false; };
+const groundHit = (x, y) => y >= S.surf[x | 0] || y >= FLOOR;
 // Where an online player's guess of a shell lands once walls and the ceiling are counted (bounce or wrap edges)
 function edgeGuess(x, y, flying) {
   if (flying && S.cur.edges === 'bounce' && y < TOP) y = 2 * TOP - y;
@@ -1174,9 +1228,16 @@ function stepProj(p, dt) {
     const f = 2600 * (1 - d / DEFLECT_R) * (p.w.id === 'big' || p.w.id === 'doom' || p.w.id === 'warhead' ? 0.35 : 1);
     p.vx += dx / d * f * dt; p.vy += dy / d * f * dt;
   }
+  const x0 = p.x, y0 = p.y;
   p.vx = windPush(p.vx, dt); p.vy += S.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-  if (S.cur.edges === 'bounce' && p.y < TOP && p.vy < 0) { p.y = 2 * TOP - p.y; p.vy = -p.vy * 0.85; }   // the ceiling is a wall too
-  if ((p.x < 0 || p.x >= W) && edgeWrapBounce(p)) { /* kept in play */ }
+  const meets = (x, y) => S.tanks.some(t => t.alive && t !== p.safe && (t !== p.owner || p.age > 0.3) && Math.hypot(t.x - x, t.y - 7 - y) < TR);
+  const early = sweep(x0, y0, p.x, p.y, p.vy < 0, meets);
+  if (early) {   // touched ground or a tank partway through the step: stop there (turned round if it passed a wall or the ceiling first)
+    p.x = early[0]; p.y = early[1]; if (early[2]) p.vx = -p.vx * 0.85; if (early[3]) p.vy = -p.vy * 0.85;
+  }
+  else if (S.cur.edges === 'bounce' && p.y < TOP && p.vy < 0) { p.y = 2 * TOP - p.y; p.vy = -p.vy * 0.85; }   // the ceiling is a wall too
+  if (early) { /* already placed */ }
+  else if ((p.x < 0 || p.x >= W) && edgeWrapBounce(p)) { /* kept in play */ }
   else if (p.x < 0 || p.x >= W) { p.dead = true; if (!p.child) commentary('offScreen', p.owner, null); if (!p.child) addText(clamp(p.x, 40, W - 40), clamp(p.y, TOP + 30, FLOOR - 20), 'off the map', '#cccccc'); return; }
   if (p.w.kind === 'triple' && p.vy > 0) {   // three warheads spread out from the top of the arc
     p.dead = true;
@@ -1187,11 +1248,6 @@ function stepProj(p, dt) {
     p.dead = true;
     for (let k = 0; k < 6; k++) S.proj.push({ id: S.nextId++, x: p.x, y: p.y, vx: p.vx + (k - 2.5) * 34, vy: p.vy + rand(-20, 30), w: CLUSTER_CHILD, owner: p.owner, age: 1, bounces: 0, rolling: false, child: true, shot: p.shot });
     return;
-  }
-  const sub = Math.ceil(Math.hypot(p.vx, p.vy) * dt / 4);   // fast shells: check the points between steps so they can't skip through thin ground or a tank
-  for (let k = 1; k < sub; k++) {
-    const sx = clamp(p.x - p.vx * dt * (1 - k / sub), 0, W - 1), sy = p.y - p.vy * dt * (1 - k / sub);
-    if (sy >= S.surf[sx | 0] || S.tanks.some(t => t.alive && t !== p.safe && (t !== p.owner || p.age > 0.3) && Math.hypot(t.x - sx, t.y - 7 - sy) < TR)) { p.x = sx; p.y = sy; break; }
   }
   for (const t of S.tanks) if (t.alive && t !== p.safe && (t !== p.owner || p.age > 0.3) && Math.hypot(t.x - p.x, t.y - 7 - p.y) < TR) { hitTank(p, t); return; }
   const s = S.surf[p.x | 0];
@@ -1250,7 +1306,10 @@ function simLand(t, angDeg, pow) {
   const a = angDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   let x = t.x + c * 18, y = t.y - 13 - s * 18, vx = c * pow * VS, vy = -s * pow * VS;
   for (let k = 0; k < 1300; k++) {
+    const x0 = x, y0 = y;
     vx = windPush(vx, STEP); vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    const e = sweep(x0, y0, x, y, vy < 0, k > 18 ? anyTankAt : null);
+    if (e) return { x: e[0], y: Math.min(e[1], S.surf[e[0] | 0]) };
     if (S.cur.edges === 'bounce' && y < TOP && vy < 0) { y = 2 * TOP - y; vy = -vy * 0.85; }
     if (x < 0 || x >= W) {
       if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
@@ -1325,7 +1384,7 @@ function update(dt) {
   if (S.mode !== 'play' || (paused && NET.role === 'local')) return;
 
   const cur = S.tanks[S.turn];
-  if (S.phase === 'aim' && cur && cur.alive && S.slots[cur.i].kind === 'bot') {
+  if (S.phase === 'aim' && cur && cur.alive && (S.slots[cur.i].kind === 'bot' || S.slots[cur.i].idle)) {   // an away player's turns are played by a bot
     if (!S.bot) S.bot = planBot(cur);
     const b = S.bot; b.t += dt;
     const k = clamp(b.t / 1.0, 0, 1);
@@ -1333,15 +1392,23 @@ function update(dt) {
     if (b.t > 1.35) fire(cur);
   }
   if (S.phase === 'aim' && (!cur || !cur.alive)) nextTurn();
-  if (NET.role === 'host' && S.phase === 'aim' && cur && cur.alive && S.slots[cur.i].kind === 'human') {   // turn timer for online games: 45 s, then the turn is skipped; 2 skips in a row and a bot takes over
+  // Turn timer for online games (from pull request #9): every person's turn has 45 seconds, kept by the host and shown to
+  // everyone. Out of time, the turn is skipped. After 2 skipped turns in a row, a bot plays that tank's turns until the
+  // player taps I'm back (or any control), so someone who just put the phone down never loses the tank for good.
+  // The clock stops while the host's own connection is down, and only runs while a turn is being aimed (not in the shop
+  // or while a shot is in the air). Games on one device have no timer.
+  if (S.aimTurn !== S.turnNo) { S.aimTurn = S.turnNo; S.aimT = 0; }
+  if (S.phase !== 'aim') S.aimT = 0;
+  else if (NET.role === 'host' && NET.link && cur && cur.alive && S.slots[cur.i].kind === 'human' && !S.slots[cur.i].idle && S.slots[cur.i].owner !== 'away') {
     S.aimT = (S.aimT || 0) + dt;
-    if (S.aimT >= 45) {
+    if (S.aimT >= TURN_TIME) {
       const sl = S.slots[cur.i]; sl.missed = (sl.missed || 0) + 1; S.aimT = 0;
-      addText(cur.x, cur.y - 40, sl.missed >= 2 ? 'a bot takes over' : 'out of time, turn skipped', '#cccccc');
-      if (sl.missed >= 2) { sl.kind = 'bot'; sl.owner = 'local'; }
+      const remote = sl.owner !== 'local';
+      if (remote && sl.missed >= 2) { sl.idle = true; addText(W / 2, TOP + 60, sl.name + " is away: a bot plays for them until they tap I'm back", '#cccccc', 3.5); }
+      else addText(W / 2, TOP + 60, 'Out of time: ' + sl.name + "'s turn is skipped", '#cccccc', 3);
       nextTurn();
     }
-  } else S.aimT = 0;
+  }
 
   for (const p of S.proj) if (!p.dead) stepProj(p, dt);
   S.proj = S.proj.filter(p => !p.dead);
@@ -1380,7 +1447,7 @@ const aim = { turnNo: -1, ang: 60, pow: 55, wi: 0, sendT: 0, dirty: false };
 let shopSel = 0, held = null, dragging = false, isTouch = false;
 
 function isMine(slot) { return NET.role === 'client' ? slot === NET.mySlot : S.slots[slot] && S.slots[slot].kind === 'human' && S.slots[slot].owner === 'local'; }
-function myTurnTank() { const t = S.tanks[S.turn]; return S.mode === 'play' && S.phase === 'aim' && t && t.alive && isMine(t.i) && !(paused && NET.role === 'local') ? t : null; }
+function myTurnTank() { const t = S.tanks[S.turn]; return S.mode === 'play' && S.phase === 'aim' && t && t.alive && isMine(t.i) && !(S.slots[t.i] && S.slots[t.i].idle) && !(paused && NET.role === 'local') ? t : null; }
 function myShopSlot() { if (S.mode !== 'shop') return -1; if (NET.role === 'client') return S.shopPending.includes(NET.mySlot) ? NET.mySlot : -1; const s = S.shopPending.find(i => isMine(i)); return s === undefined ? -1 : s; }
 function myStock(slot) { return S.stock[slot] || { ammo: WEAPONS.map(w => w.start), cash: 0, shields: 0, chutes: 0, deflects: 0 }; }
 function cycleWeapon(dir) {
@@ -1392,7 +1459,7 @@ function cycleWeapon(dir) {
 function pushAim(t) { if (NET.role === 'client') { aim.dirty = true; } else { t.ang = aim.ang; t.pow = aim.pow; t.wi = aim.wi; } }
 // A guest's shot goes through the host, so a tap shows as pressed ("Firing...") straight away, until the shot shows.
 // It clears by itself if the shot never comes (the host turned it down, or the connection dropped), so it can't stick.
-let fireWait = 0;
+let fireWait = 0, tickLeft = -1;
 function firing() {
   if (fireWait && (NET.role !== 'client' || !NET.link || !myTurnTank() || performance.now() - fireWait > 1500)) fireWait = 0;
   return fireWait > 0;
@@ -1432,7 +1499,10 @@ function predictPath(t, ang, pow) {   // the same steps as a real shell, ignorin
   const a = ang * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), pts = [];
   let x = t.x + c * 18, y = t.y - 13 - sn * 18, vx = c * pow * VS, vy = -sn * pow * VS;
   for (let k = 0; k < 1300; k++) {
+    const x0 = x, y0 = y;
     vx = windPush(vx, STEP); vy += S.g * STEP; x += vx * STEP; y += vy * STEP;
+    const e = sweep(x0, y0, x, y, vy < 0, k > 18 ? anyTankAt : null);
+    if (e) { pts.push(e[0], e[1]); break; }
     if (S.cur.edges === 'bounce' && y < TOP && vy < 0) { y = 2 * TOP - y; vy = -vy * 0.85; }
     if (x < 0 || x >= W) {
       if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
@@ -1731,7 +1801,9 @@ function fxScan(dt) {
     const flying = !(p.vy === 0 && (p.k === 'roll' || p.k === 'drill'));   // a rolling or tunnelling shell feels no wind or gravity
     // An online player sees the shell a little ahead of the host's last update. That guess bounces off the
     // walls and ceiling the same way the real shell does, so it never slips out through a wall.
-    const g = edgeGuess(p.x + p.vx * age + (flying ? 0.5 * S.wind * WINDK * age * age : 0), p.y + p.vy * age + (flying ? 0.5 * S.g * age * age : 0), flying);
+    const gx = p.x + p.vx * age + (flying ? 0.5 * windAcc() * age * age : 0), gy = p.y + p.vy * age + (flying ? 0.5 * S.g * age * age : 0);
+    const stop = flying && age > 0 ? sweep(p.x, p.y, gx, gy, p.vy < 0, null) : null;   // never drawn inside the ground
+    const g = stop || edgeGuess(gx, gy, flying);
     p.dx = g[0]; p.dy = g[1];
     // The trail only keeps points the host really sent (guesses can be wrong and would make the line wobble),
     // plus the spot where the shell touched a wall or the ceiling, so the line meets the wall.
@@ -1740,7 +1812,7 @@ function fxScan(dt) {
     if (n && Math.abs(lx - p.x) > W / 2) tr.push(NaN, NaN);   // wrapped round to the other side: start a new line
     else if (n && client && flying && (performance.now() - tr.lt) / 1000 * (S.slow || 1) > 0.1) {
       // a late update after a gap: draw the missing stretch by tracing the shell back from where it is now
-      const ax = S.wind * WINDK, back = t => edgeGuess(p.x - p.vx * t + 0.5 * ax * t * t, p.y - p.vy * t + 0.5 * S.g * t * t, true);
+      const ax = windAcc(), back = t => edgeGuess(p.x - p.vx * t + 0.5 * ax * t * t, p.y - p.vy * t + 0.5 * S.g * t * t, true);
       let gap = 0, bd = 1e9;   // how long ago the shell was at the last point we drew (arrival times don't say: updates can bunch up)
       for (let t = 1 / 60; t < 1.6; t += 1 / 60) { const q = back(t), d = Math.hypot(q[0] - lx, q[1] - ly); if (d < bd) { bd = d; gap = t; } }
       if (bd < 12) for (let t = gap - 1 / 30; t > 0.02; t -= 1 / 30) { const q = back(t); tr.push(q[0], q[1]); }
@@ -2057,8 +2129,14 @@ function drawHUD() {
     const nw = ctx.measureText(s.name + "'s turn").width;
     ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90';
     const online = s.online || (s.owner && s.owner !== 'local');
-    if (s.kind === 'human' && NET.role !== 'local' && S.phase === 'aim' && S.aimT > 35) { ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = '#ff6b5c'; ctx.fillText(Math.ceil(45 - S.aimT), W / 2, TOP + 80); ctx.restore(); }   // last 10 seconds of the turn timer
-    if (tx + nw + 100 < W / 2 - 40) ctx.fillText(s.kind === 'bot' ? 'bot is aiming' : isMine(cur.i) ? (NET.role === 'local' ? '' : 'your turn') : online ? 'playing online' : '', tx + 8 + nw, 27);
+    const timed = NET.role !== 'local' && s.kind === 'human' && !s.idle && S.phase === 'aim' && S.mode === 'play', left = Math.max(0, Math.ceil(TURN_TIME - (S.aimT || 0)));
+    const sub = s.kind === 'bot' ? 'bot is aiming' : s.idle ? 'away, a bot plays' : isMine(cur.i) ? (NET.role === 'local' ? '' : 'your turn') : online ? 'playing online' : '';
+    if (timed) { ctx.fillStyle = left <= 10 ? '#ff6b5c' : '#a99d90'; ctx.font = (left <= 10 ? 'bold ' : '') + '12px sans-serif'; }
+    if (tx + nw + 100 < W / 2 - 40) ctx.fillText(sub + (timed ? (sub ? ' \u00b7 ' : '') + left + ' s' : ''), tx + 8 + nw, 27);
+    if (timed && left <= 10) {   // the last 10 seconds: a big countdown everyone can see
+      ctx.save(); ctx.textAlign = 'center'; ctx.font = '900 40px Impact, "Arial Black", sans-serif'; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(left, W / 2 + 2, TOP + 152); ctx.fillStyle = '#ff6b5c'; ctx.fillText(left, W / 2, TOP + 150); ctx.restore();
+      if (isMine(cur.i) && left !== tickLeft) { tickLeft = left; sfx.beep(left <= 3 ? 990 : 660); }
+    }
   }
   // everyone's health, always visible
   if (S.tanks.length) {
@@ -2640,6 +2718,12 @@ function reactUI() {
   }
 }
 function drawExtras() {
+  const me = NET.role === 'client' && S.slots[NET.mySlot];
+  if (me && me.idle && (S.mode === 'play' || S.mode === 'shop') && !paused) {   // this player was skipped twice: one big button brings their turns back
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; rr(W / 2 - 200, 200, 400, 150, 14); ctx.fill();
+    ctx.textAlign = 'center'; ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.fillText('Your turns were skipped, so a bot is playing for you.', W / 2, 232);
+    button(W / 2 - 130, 252, 260, 72, "I'm back", () => send({ t: 'back' }), 'primary');
+  }
   // full screen helps on phones; iPhones don't allow it for web pages, so the button only shows where it works
   if (S.mode === 'menu' && !showSettings && document.fullscreenElement) button(W - 150, 8, 142, 32, 'Exit full screen', exitFullscreen, '');
   else if (isTouch && S.mode === 'menu' && !showSettings && !document.fullscreenElement && !standalone()) button(W - 130, 8, 122, 32, 'Full screen', enterFullscreen, '');   // shown even where the browser can't, so the tap explains what to do

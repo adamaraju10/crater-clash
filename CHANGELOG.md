@@ -4,6 +4,10 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- **Out of range:** when no tank can reach any other, everyone gets one last turn, then the round is a draw and the $150 win bonus is split between the tanks still standing.
+- **Turn timer for online games** (from adamaraju10's pull request #9): 45 seconds a turn, shown to everyone, with a big countdown for the last 10. Out of time, the turn is skipped; after 2 skips in a row a bot plays that tank until its player taps I'm back.
+- **Fast shells don't skip through thin ground or tanks** (from adamaraju10's pull request #8): the whole path of every step is checked, in real shots, bot aiming, the aim lines and an online player's view. Shells now blow up right where they touch.
+- **Wind on the moon** (from adamaraju10's pull request #6): under moon gravity the wind pushes shells more gently, so a shot drifts about as far as under normal gravity (a full-power shot in wild wind drifted 3.5 screen widths before, 0.7 now). Normal and heavy gravity are unchanged.
 - **Bigger battlefield on phones:** held sideways, a phone now drops the strip under the battlefield during a round (its angle, power and weapon were already in the side panels, and the power limit now shows there too), so the battlefield is drawn about 11% bigger each way. The side buttons are narrower, with their labels on two lines, and tanks are drawn 40% bigger on phones. Hit areas and damage are unchanged.
 - **FIRE reacts at once online:** for a player in someone else's room, FIRE shows as pressed (**Firing...**) the moment it's tapped, until the shot appears. It clears by itself if the shot never comes or the connection drops.
 - **Turning the phone:** the game now checks the screen size before drawing, so it fits again even when a phone changes size without telling the page.

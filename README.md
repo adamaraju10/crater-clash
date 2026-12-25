@@ -61,7 +61,7 @@ On every turn you aim, set the power, pick a weapon and fire. A hurt tank can't 
 Press **Settings (S)** on the setup screen. Open it from the one-device setup or the online lobby. Choices are remembered on each device, and in an online room the host's settings apply to everyone.
 
 - **Rounds:** 1, 3, 5, 7 or 10 (default 3)
-- **Wind:** off, calm, normal or wild (default Random). Wind shifts a little every turn unless it's off. The top of the screen shows its strength and direction.
+- **Wind:** off, calm, normal or wild (default Random). Wind shifts a little every turn unless it's off. The top of the screen shows its strength and direction. Under moon gravity shells stay in the air much longer, so the wind pushes them more gently there, and a shot drifts about as far as it would under normal gravity.
 - **Gravity:** moon, normal or heavy (default Random)
 - **Hills:** flat, rolling or mountains (default Random)
 - **Screen edges:** bounce, open or wrap (default **Bounce**, so shells rebound off the side walls and the ceiling, which are drawn in yellow and grey). Open lets shells fly off the screen. Wrap sends them out one side and back in the other. In Open and Wrap, a shell that flies above the screen shows as a marker on the top edge with an arrow (up or coming down) and how high it is.
@@ -126,6 +126,8 @@ The game cheers big moments with a line on screen: direct hits, knockouts, hitti
 - **Aim help:** tap **Aim help** (or press G) on your turn to see a dotted line along the first half of your shot, wind and gravity included. Each player gets 2 uses per game, then the button greys out until the next game. For more, buy an **Aim Sight** in the shop ($100): it shows your whole shot path, landing spot included, for the whole next round. Bots never use either.
 - **Reactions:** tap the smiley at the top right of the battlefield and pick an emoji. It floats up by your tank for everyone to see, online too. On one device, pick who is reacting under the emojis. On a keyboard, 1 to 6 send them.
 - **Sudden death:** if nobody gets hurt for a few turns (hurt tanks can't fire far), everyone can fire at full power. A round that runs past 90 turns ends, and the tank with the most health wins it.
+- **Out of range:** if no tank can reach any other (even counting every angle, the strongest wind, wall bounces and blasts, with hills ignored because they can be blown away), the game says so and everyone gets one last turn. If that's still true after it, the round is a draw: nobody wins it, and the $150 win bonus is split evenly between the tanks still standing. Damage and knockout money stays, and the match goes on. Out of range comes before sudden death; sudden death is for tanks that can reach each other but keep missing.
+- **Turn timer (online):** in an online game each turn has 45 seconds. Everyone sees the time left next to whose turn it is, and the last 10 seconds count down in big red numbers. Out of time, the turn is skipped. After 2 skipped turns in a row, a bot plays that tank until its player taps **I'm back**. Games on one device have no timer.
 - **Clip last shot:** after a shot lands, tap **Clip last shot** for a short video of it, slow motion included. On phones it opens the share sheet (for example, to send it on WhatsApp), and on laptops it saves the video to your downloads. Each device records its own screen, and nothing is uploaded.
 
 ## Built with
