@@ -4,6 +4,7 @@ All notable changes to Crater Clash are listed here, newest first. Versions foll
 
 ## Unreleased
 
+- **Match counter:** the game now counts matches started and finished (on one device or online, and how many people and bots), with no names or anything else about players. Totals are at https://crater-clash.nitesh-turaga.workers.dev/stats. If the counter can't be reached, the game carries on as normal.
 - **Sound switch:** a **Sound** button on the start screen and in the Menu turns all game sounds on or off, and the game remembers the choice next time. M still works on a keyboard.
 - **Cheaper shop:** everything in the shop, weapons, armor, shields and parachutes, costs 30% less, so players can buy more from the second round on.
 - **Keep the game going:** if the host leaves through the menu, the next player becomes the host and the match carries on with everyone's tanks, cash and weapons. If the host's connection drops and doesn't come back within about 12 seconds, the next player takes over the same way. The host can still end the match for everyone.

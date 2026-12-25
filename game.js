@@ -685,9 +685,20 @@ function addDirt(cx, cy, r) {
 // ------------------------------------------------------------------ match flow (host)
 function newStock() { return { cash: 0, ammo: WEAPONS.map(w => w.start), shields: 0, chutes: 0, deflects: 0, plates: 0, coats: 0, rebounds: 0, aimHelp: AIM_HELP_PER_GAME, wins: 0, kills: 0, dmg: 0, earn: 0 }; }
 function activeSlots() { return S.slots.map((s, i) => s.kind !== 'off' ? i : -1).filter(i => i >= 0); }
+// Match counter: the host (or the one device) tells the rooms Worker that a match started or finished,
+// with only how many people and bots played. No names, no ids. If it fails, nothing waits for it.
+function countMatch(kind) {
+  if (NET.role === 'client' || !/^https:\/\//.test(ROOMS_URL) || typeof fetch !== 'function') return;
+  const humans = S.slots.filter(s => s.kind === 'human').length, bots = S.slots.filter(s => s.kind === 'bot').length;
+  try {
+    fetch(ROOMS_URL.replace(/\/+$/, '') + '/count', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ kind, online: NET.role === 'host', humans, bots, rounds: S.rounds }) }).catch(() => {});
+  } catch (e) { /* counting is optional */ }
+}
 function startMatch() {
   if (activeSlots().length < 2) { sfx.click(); return; }
   goFullscreen();
+  countMatch('start');
   S.stock = S.slots.map(() => newStock());
   S.round = 0; S.matchWinner = -1; paused = false;
   startRound();
@@ -757,7 +768,7 @@ function endRound() {
   if (S.round + 1 >= S.rounds) {
     let best = -1, bs = -1;
     for (const t of S.tanks) { const st = S.stock[t.i], sc = st.wins * 10000 + st.kills * 100 + st.dmg / 10; if (sc > bs) { bs = sc; best = t.i; } }
-    S.matchWinner = best; S.mode = 'matchEnd'; sfx.win();
+    S.matchWinner = best; S.mode = 'matchEnd'; sfx.win(); countMatch('end');
   } else { S.mode = 'roundEnd'; sfx.beep(660); }
 }
 function refillKit() {   // the standard kit comes back after every round, before the shop, so purchases add on top

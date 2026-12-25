@@ -134,7 +134,7 @@ While the game is open, it asks the browser to keep the screen on, so phones don
 
 ## Privacy
 
-The page uses Cloudflare Web Analytics to count visits. It's privacy-friendly: it sets no cookies and doesn't track players across sites. The game itself collects nothing; settings stay on each device.
+The page uses Cloudflare Web Analytics to count visits. It's privacy-friendly: it sets no cookies and doesn't track players across sites. The game also counts matches: when a match starts or finishes, the host's page (or the one device) tells the rooms Worker, with only whether it's online and how many people and bots are playing. No names or anything else about players is sent. The totals are public at https://crater-clash.nitesh-turaga.workers.dev/stats. Settings stay on each device.
 
 ## Suggestion box
 

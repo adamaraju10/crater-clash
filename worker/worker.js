@@ -10,6 +10,10 @@
 // GitHub issue on the game's repo. That needs a Worker secret named GITHUB_TOKEN: a fine-grained
 // GitHub token for this one repo with Issues set to Read and write. Without it, feedback is turned away.
 //
+// It also keeps a match counter (POST /count from the game, totals at GET /stats). The game sends only
+// whether a match started or finished, one device or online, and how many people and bots played.
+// No names or ids are kept; the totals live in one Durable Object named "stats".
+//
 // Messages (plain text, kept short to save traffic):
 //   room -> anyone : "!ok" joined, "!taken" code in use, "!none" no such room,
 //                    "!full" 10 already in, "!closed" host ended the room
@@ -58,10 +62,47 @@ async function feedback(request, env) {
   return r.ok ? cors({ ok: true }, 200) : cors({ error: 'github ' + r.status }, 502);
 }
 
+const countRecent = new Map();   // IP -> times of recent counts (best effort, keeps the totals honest)
+async function count(request, env) {
+  if (!ALLOWED_ORIGINS.includes(request.headers.get('Origin') || '')) return new Response('Not allowed', { status: 403 });
+  if (request.method !== 'POST') return cors({ error: 'post only' }, 405);
+  const ip = request.headers.get('CF-Connecting-IP') || 'x', now = Date.now();
+  const times = (countRecent.get(ip) || []).filter(t => now - t < 3600000);
+  if (times.length >= 60) return cors({ error: 'too many' }, 429);
+  times.push(now); countRecent.set(ip, times);
+  if (countRecent.size > 5000) countRecent.clear();
+  let d = null; try { d = JSON.parse((await request.text()).slice(0, 500)); } catch (e) { return cors({ error: 'bad request' }, 400); }
+  if (!d || (d.kind !== 'start' && d.kind !== 'end')) return cors({ error: 'bad request' }, 400);
+  const n = v => Math.max(0, Math.min(10, v | 0));
+  const rec = { kind: d.kind, online: !!d.online, humans: n(d.humans), bots: n(d.bots), rounds: Math.max(1, Math.min(10, d.rounds | 0)) };
+  const stats = env.ROOMS.get(env.ROOMS.idFromName('stats'));
+  await stats.fetch('https://stats/add', { method: 'POST', body: JSON.stringify(rec) });
+  return cors({ ok: true }, 200);
+}
+async function showStats(env) {
+  const stats = env.ROOMS.get(env.ROOMS.idFromName('stats'));
+  const t = await (await stats.fetch('https://stats/get')).json();
+  const days = Object.keys(t.byDay || {}).sort().reverse().slice(0, 30);
+  const row = (a, b) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>';
+  const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crater Clash stats</title>' +
+    '<style>body{font:16px sans-serif;background:#14101c;color:#eee;padding:20px;max-width:560px;margin:auto}td{padding:4px 14px 4px 0}h2{color:#ffd34d}</style>' +
+    '<h1>Crater Clash stats</h1><p>Counted since ' + (t.since ? new Date(t.since).toUTCString().slice(5, 16) : 'now') + ' (UTC).</p>' +
+    '<table>' + row('Matches started', t.started || 0) + row('Matches played to the end', t.finished || 0) +
+    row('On one device', t.local || 0) + row('Online', t.online || 0) + row('Player seats (people)', t.humans || 0) + row('Bot seats', t.bots || 0) + '</table>' +
+    '<h2>By day (UTC)</h2><table>' + row('<b>Day</b>', '<b>Started / finished</b>') + days.map(k => row(k, t.byDay[k].s + ' / ' + t.byDay[k].f)).join('') + '</table>';
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/feedback') return feedback(request, env);
+    if (url.pathname === '/count') return count(request, env);
+    if (url.pathname === '/stats' || url.pathname === '/stats.json') {
+      if (url.pathname === '/stats') return showStats(env);
+      const stats = env.ROOMS.get(env.ROOMS.idFromName('stats'));
+      return new Response((await stats.fetch('https://stats/get')).body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
     const m = url.pathname.match(/^\/room\/([A-Z0-9]{4,8})$/);
     if (!m) return new Response('Crater Clash rooms are running.', { status: 200, headers: { 'Content-Type': 'text/plain' } });
     const origin = request.headers.get('Origin') || '';
@@ -92,6 +133,7 @@ export class Room extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.hostname === 'stats') return this.stats(url.pathname, request);   // the match counter, only reachable from this Worker
     const wantHost = url.searchParams.get('host') === '1';
     const key = (url.searchParams.get('key') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
     const [client, server] = Object.values(new WebSocketPair());
@@ -117,6 +159,20 @@ export class Room extends DurableObject {
       host.send('+' + id);
     }
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async stats(path, request) {
+    const t = (await this.ctx.storage.get('totals')) || { since: Date.now(), started: 0, finished: 0, local: 0, online: 0, humans: 0, bots: 0, byDay: {} };
+    if (path === '/add') {
+      const r = await request.json(), day = new Date().toISOString().slice(0, 10);
+      const d = t.byDay[day] || (t.byDay[day] = { s: 0, f: 0 });
+      if (r.kind === 'start') { t.started++; d.s++; t[r.online ? 'online' : 'local']++; t.humans += r.humans; t.bots += r.bots; }
+      else { t.finished++; d.f++; }
+      const keep = Object.keys(t.byDay).sort().slice(-120); t.byDay = Object.fromEntries(keep.map(k => [k, t.byDay[k]]));
+      await this.ctx.storage.put('totals', t);
+      return new Response('ok');
+    }
+    return new Response(JSON.stringify(t), { headers: { 'Content-Type': 'application/json' } });
   }
 
   tooFast(ws, isHost) {
