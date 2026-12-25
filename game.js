@@ -1032,6 +1032,13 @@ function edgeWrapBounce(p) {
   if (S.cur.edges === 'bounce') { p.x = p.x < 0 ? -p.x : 2 * (W - 1) - p.x; p.x = clamp(p.x, 0, W - 1); p.vx = -p.vx * 0.85; return true; }
   return false;
 }
+// Where an online player's guess of a shell lands once walls and the ceiling are counted (bounce or wrap edges)
+function edgeGuess(x, y, flying) {
+  if (flying && S.cur.edges === 'bounce' && y < TOP) y = 2 * TOP - y;
+  if (S.cur.edges === 'bounce') { if (x < 0) x = -x; else if (x > W - 1) x = 2 * (W - 1) - x; x = clamp(x, 0, W - 1); }
+  else if (S.cur.edges === 'wrap') x = ((x % W) + W) % W;
+  return [x, y];
+}
 function stepProj(p, dt) {
   if (p.delay > 0) { p.delay -= dt; return; }
   if (p.drilling) {   // tunnels along under the surface until it is below a tank
@@ -1607,11 +1614,35 @@ function fxScan(dt) {
     ids.add(p.id);
     if (!seenProj.has(p.id)) { seenProj.add(p.id); if (!p.child && p.vy < 0 && (p.k || p.w)) sfx.fire(); }
     let tr = trails.get(p.id); if (!tr) { tr = []; trails.set(p.id, tr); }
-    const age = NET.role === 'client' ? Math.min(0.12, (performance.now() - NET.lastSnapAt) / 1000) * (S.slow || 1) : 0;
+    const client = NET.role === 'client';
+    const age = client ? Math.min(0.12, (performance.now() - NET.lastSnapAt) / 1000) * (S.slow || 1) : 0;
     const flying = !(p.vy === 0 && (p.k === 'roll' || p.k === 'drill'));   // a rolling or tunnelling shell feels no wind or gravity
-    p.dx = p.x + p.vx * age + (flying ? 0.5 * S.wind * WINDK * age * age : 0); p.dy = p.y + p.vy * age + (flying ? 0.5 * S.g * age * age : 0);
-    if (tr.length >= 2 && Math.abs(tr[tr.length - 2] - p.dx) > W / 2) tr.length = 0;
-    tr.push(p.dx, p.dy); if (tr.length > 80) tr.splice(0, 2);
+    // An online player sees the shell a little ahead of the host's last update. That guess bounces off the
+    // walls and ceiling the same way the real shell does, so it never slips out through a wall.
+    const g = edgeGuess(p.x + p.vx * age + (flying ? 0.5 * S.wind * WINDK * age * age : 0), p.y + p.vy * age + (flying ? 0.5 * S.g * age * age : 0), flying);
+    p.dx = g[0]; p.dy = g[1];
+    // The trail only keeps points the host really sent (guesses can be wrong and would make the line wobble),
+    // plus the spot where the shell touched a wall or the ceiling, so the line meets the wall.
+    const n = tr.length, lx = tr.lx, ly = tr.ly;
+    if (n && lx === p.x && ly === p.y) continue;
+    if (n && Math.abs(lx - p.x) > W / 2) tr.push(NaN, NaN);   // wrapped round to the other side: start a new line
+    else if (n && client && flying && (performance.now() - tr.lt) / 1000 * (S.slow || 1) > 0.1) {
+      // a late update after a gap: draw the missing stretch by tracing the shell back from where it is now
+      const ax = S.wind * WINDK, back = t => edgeGuess(p.x - p.vx * t + 0.5 * ax * t * t, p.y - p.vy * t + 0.5 * S.g * t * t, true);
+      let gap = 0, bd = 1e9;   // how long ago the shell was at the last point we drew (arrival times don't say: updates can bunch up)
+      for (let t = 1 / 60; t < 1.6; t += 1 / 60) { const q = back(t), d = Math.hypot(q[0] - lx, q[1] - ly); if (d < bd) { bd = d; gap = t; } }
+      if (bd < 12) for (let t = gap - 1 / 30; t > 0.02; t -= 1 / 30) { const q = back(t); tr.push(q[0], q[1]); }
+    }
+    else if (n && client && flying) {
+      const reach = (Math.abs(tr.lvx) + Math.abs(p.vx)) / 2 * ((performance.now() - tr.lt) / 1000 * (S.slow || 1) + 0.05);   // a wall bounce only when the shell could have got to that wall since the last update (a Rebound Spring also turns shells round)
+      const wall = S.cur.edges !== 'bounce' || tr.lvx * p.vx >= 0 ? -1 : tr.lvx > 0 && W - 1 - lx < reach && W - 1 - p.x < reach ? W - 1 : tr.lvx < 0 && lx < reach && p.x < reach ? 0 : -1;
+      if (wall >= 0 && Math.abs(wall - lx) + Math.abs(wall - p.x) > 0) { const k = Math.abs(wall - lx) / (Math.abs(wall - lx) + Math.abs(wall - p.x)); tr.push(wall, ly + (p.y - ly) * k); }
+      if (S.cur.edges === 'bounce' && tr.lvy < 0 && p.vy > 0 && ly - tr.lvy * tr.lvy / (2 * S.g) < TOP) {   // went up into the ceiling, not over the top of its arc
+        const k = Math.abs(ly - TOP) / (Math.abs(ly - TOP) + Math.abs(p.y - TOP) || 1); tr.push(lx + (p.x - lx) * k, TOP);
+      }
+    }
+    tr.push(p.x, p.y); tr.lx = p.x; tr.ly = p.y; tr.lvx = p.vx; tr.lvy = p.vy; tr.lt = performance.now();
+    if (tr.length > 80) tr.splice(0, tr.length - 80);
   }
   for (const id of trails.keys()) if (!ids.has(id)) trails.delete(id);
   if (seenBoom.size > 400) seenBoom.clear();
@@ -1757,8 +1788,13 @@ function drawWorld(dt) {
   if (myRocket()) { ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8de0'; ctx.fillText(LAY.side ? 'Steer your rocket with Steer left / Steer right' : 'Steer your rocket: hold < or > (or the arrow keys)', W / 2, TOP + 74); }
   for (const p of S.proj) {
     const tr = trails.get(p.id);
-    if (tr && tr.length > 2) { ctx.strokeStyle = 'rgba(255,240,200,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tr[0], tr[1]); for (let k = 2; k < tr.length; k += 2) ctx.lineTo(tr[k], tr[k + 1]); ctx.stroke(); }
     const px = p.dx !== undefined ? p.dx : p.x, py = p.dy !== undefined ? p.dy : p.y;
+    if (tr && tr.length >= 2) {   // the trail, then a last short piece to where the shell is drawn now
+      ctx.strokeStyle = 'rgba(255,240,200,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); let pen = false;
+      for (let k = 0; k < tr.length; k += 2) { if (Number.isNaN(tr[k])) { pen = false; continue; } if (pen) ctx.lineTo(tr[k], tr[k + 1]); else { ctx.moveTo(tr[k], tr[k + 1]); pen = true; } }
+      if (pen && Math.abs(tr[tr.length - 2] - px) < W / 2) ctx.lineTo(px, py);
+      ctx.stroke();
+    }
     const col = p.c || (p.w && p.w.color) || '#fff';
     if (py >= TOP) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, TAU); ctx.fill(); }
     else if (!(p.delay > 0)) {   // above the screen: a marker on the top edge follows it, with how high it is
@@ -2521,7 +2557,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // small hook for automated tests
-window.CC = { S, NET, get mode() { return S.mode; }, start: startMatch, goShop, shopDone, buy, fire,
+window.CC = { S, NET, get mode() { return S.mode; }, trail: id => trails.get(id), start: startMatch, goShop, shopDone, buy, fire,
   step: n => { for (let i = 0; i < n; i++) { localInput(STEP); update(STEP); } broadcast(1); fxScan(STEP); draw(STEP); },
   hostRoom, joinRoom, leaveOnline, startOnline, callout: () => S.callout, simLand, damageArea, fireAt: t => fire(t), cart: () => cart.items, cartLess, cartRemove, setName: n => { myName = cleanName(n); if (nameBox) nameBox.value = myName; }, info: () => infoFor, maxPow, weapon: k => WEAPONS[k], slow: () => S.slow, setBots: n => { botCount = n; }, screen: v => { if (v) menuScreen = v; return menuScreen; }, doFire, doHelp, predictPath, BOT_SKILL, botPlan: (t, level) => { const o = S.botLevel; S.botLevel = level; try { return planBot(t); } finally { S.botLevel = o; } }, doBuy, doDone, aim, layout: () => ({ ...LAY }), buttons: () => uiButtons.slice() };
 })();
