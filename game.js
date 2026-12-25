@@ -175,9 +175,9 @@ INFO.rebound = ['A spring that switches on at the start of the next round. The f
 const DEFLECT_R = 80;
 const AIM_HELP_PER_GAME = 2;   // dotted path for the first half of the shot, at most twice per player per game
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
-// a hurt tank can't shoot as far: its reach shrinks in step with its health. Top power is 100 x the square root of
-// health/100 (87 at 75 health, 71 at half, 50 at a quarter), never under 40
-const maxPow = t => t ? S.sudden ? 100 : clamp(Math.ceil(100 * Math.sqrt(Math.max(0, Math.ceil(t.hp)) / 100)), 40, 100) : 100;   // reach (which grows with power squared) follows health; from the health number shown, so every screen agrees
+// a hurt tank can't shoot as far: its reach shrinks faster than its health. Top power is 100 x (health/100) to the
+// power 0.75 (81 at 75 health, 59 at half, 35 at a quarter), never under 30
+const maxPow = t => t ? S.sudden ? 100 : clamp(Math.round(100 * Math.pow(Math.max(0, Math.ceil(t.hp)) / 100, 0.75)), 30, 100) : 100;   // reach (which grows with power squared) follows health; from the health number shown, so every screen agrees
 const SHOP = WEAPONS.slice(1).map((w, k) => ({ type: 'w', wi: k + 1, id: w.id, name: w.name, price: w.price, desc: w.desc }))
   .concat(ITEMS.map(it => ({ type: 'i', id: it.id, name: it.name, price: it.price, desc: it.desc })));
 const hasAmmo = n => n < 0 || n > 0;
@@ -1178,7 +1178,8 @@ function planBotWith(t, sk) {
   const st = S.stock[t.i];
   const enemies = S.tanks.filter(o => o.alive && o !== t);
   let target = enemies[0], bs = 1e9;
-  for (const o of enemies) { const sc = Math.abs(o.x - t.x) * rand(0.7, 1.3) + o.hp * 1.2; if (sc < bs) { bs = sc; target = o; } }
+  const reach = Math.pow(maxPow(t) * VS, 2) / S.g;   // rough flat-ground reach; a hurt tank goes for someone it can hit
+  for (const o of enemies) { const sc = Math.abs(o.x - t.x) * rand(0.7, 1.3) + o.hp * 1.2 + (Math.abs(o.x - t.x) > reach ? 2000 : 0); if (sc < bs) { bs = sc; target = o; } }
   const tx = target.x, ty = target.y - 7, right = tx > t.x;
   let best = { err: 1e9, ang: right ? 50 : 130, pow: 60, land: null };
   const tryShot = (a, p) => { const l = simLand(t, a, p); if (!l) return; const err = Math.abs(l.x - tx) + Math.abs(l.y - ty) * 0.4; if (err < best.err) best = { err, ang: a, pow: p, land: l }; };
