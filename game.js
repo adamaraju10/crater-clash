@@ -192,8 +192,7 @@ INFO.coat = ['A heat-proof coat that switches on at the start of the next round 
 INFO.sight = ['For the whole next round, a dotted line shows where every shot of yours will go, all the way to where it lands, with wind, gravity and wall bounces counted. Only you see it. It does not use up your 2 free Aim helps, and bots never buy it.', 'Full aim line for a round'];
 INFO.rebound = ['A spring that switches on at the start of the next round. The first enemy shell that hits your tank directly bounces back the way it came, as your shell now. Rolling and tunnelling shells and Time Bombs are not bounced. The R by your tank shows it is ready.', 'Bounces back one direct hit'];
 const DEFLECT_R = 80;
-const AIM_HELP_PER_GAME = 2;
-const TURN_TIME = 45;   // seconds a person has to take a turn in an online game   // dotted path for the first half of the shot, at most twice per player per game
+const AIM_HELP_PER_GAME = 2;   // dotted path for the first half of the shot, at most twice per player per game
 const TIMER_BLAST = { id: 'timerBlast', name: 'Time Bomb', kind: 'blast', r: 60, dmg: 70, color: '#ffb02e' };
 // a hurt tank can't shoot as hard: top power equals its health, one to one (5 is the lowest power anyone can set)
 const maxPow = t => t ? S.sudden ? 100 : clamp(Math.ceil(t.hp), 5, 100) : 100;   // reach (which grows with power squared) follows health; from the health number shown, so every screen agrees
@@ -462,12 +461,6 @@ function dropConn(conn) {
   conn.slot = -1;
 }
 function hostMsg(slot, d) {
-  const me = S.slots[slot];
-  if (me && me.idle && ['back', 'aim', 'fire', 'help', 'steer', 'react'].includes(d.t)) {   // the away player is back: their turns are theirs again
-    me.idle = false; me.missed = 0;
-    const c = S.tanks[S.turn]; if (S.mode === 'play' && S.phase === 'aim' && c && c.i === slot) { S.bot = null; S.aimT = 0; }
-    addText(W / 2, TOP + 60, me.name + ' is back', '#ffffff', 2.5);
-  }
   const t = S.tanks[S.turn];
   const myTurn = S.mode === 'play' && S.phase === 'aim' && t && t.i === slot && t.alive;
   if ((d.t === 'aim' || d.t === 'fire') && myTurn) {
@@ -630,8 +623,8 @@ function send(msg) { if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(ms
 
 function packState(withSurf) {
   return {
-    mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase, aimT: Math.round((S.aimT || 0) * 10) / 10,
-    slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local', idle: s.idle ? 1 : 0 })),
+    mode: S.mode, rounds: S.rounds, round: S.round, wind: S.wind, settings: S.settings, cur: S.cur, g: S.g, turn: S.turn, turnNo: S.turnNo, phase: S.phase,
+    slots: S.slots.map(s => ({ kind: s.kind, name: s.name, online: s.owner !== 'local' })),
     tanks: S.tanks.map(t => ({ i: t.i, x: r1(t.x), y: r1(t.y), hp: Math.ceil(t.hp), ang: r1(t.ang), pow: r1(t.pow), wi: t.wi, alive: t.alive, shield: Math.ceil(t.shield), chute: t.chuteOpen, deflect: t.deflect || 0, plate: Math.ceil(t.plate || 0), coat: t.coat ? 1 : 0, rebound: t.rebound || 0, sight: t.sight ? 1 : 0, dflash: t.dflash > 0 ? 1 : 0 })),
     stock: S.stock.map(st => st && ({ cash: st.cash, ammo: st.ammo, shields: st.shields, chutes: st.chutes, deflects: st.deflects || 0, plates: st.plates || 0, coats: st.coats || 0, rebounds: st.rebounds || 0, sights: st.sights || 0, aimHelp: st.aimHelp || 0, wins: st.wins, kills: st.kills, earn: st.earn })),
     helpTurn: S.helpTurn, botLevel: S.botLevel, hk: NET.role === 'host' ? NET.hostKey : undefined, sudden: !!S.sudden, oorLeft: S.oorLeft || 0, roundDraw: !!S.roundDraw, trade: S.trade, tradeNote: S.tradeNote,
@@ -652,7 +645,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
-  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'reacts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'oorLeft', 'roundDraw', 'trade', 'tradeNote', 'aimT']) if (k in s) S[k] = s[k];
+  for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'reacts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'oorLeft', 'roundDraw', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();
 }
@@ -873,7 +866,7 @@ function goShop() {
   if (S.mode !== 'roundEnd') return;
   refillKit();
   S.shopPending = [];
-  for (const t of S.tanks) { const s = S.slots[t.i]; if (s.kind === 'bot') botShop(t.i); else if (s.kind === 'human' && !s.idle) S.shopPending.push(t.i); }   // an away player doesn't hold up the shop
+  for (const t of S.tanks) { const s = S.slots[t.i]; if (s.kind === 'bot') botShop(t.i); else if (s.kind === 'human') S.shopPending.push(t.i); }
   for (const i of activeSlots()) if (!S.tanks.some(t => t.i === i) && S.slots[i].kind === 'human') S.shopPending.push(i);
   S.mode = 'shop';
   if (!S.shopPending.length) nextRound();
@@ -1099,7 +1092,6 @@ function hitTank(p, t, y) {
 }
 function fire(t) {
   if (S.mode !== 'play' || S.phase !== 'aim' || S.tanks[S.turn] !== t || !t.alive) return;
-  if (S.slots[t.i]) S.slots[t.i].missed = 0;
   const st = S.stock[t.i];
   if (!hasAmmo(st.ammo[t.wi])) t.wi = 0;
   if (st.ammo[t.wi] > 0) st.ammo[t.wi]--;
@@ -1384,7 +1376,7 @@ function update(dt) {
   if (S.mode !== 'play' || (paused && NET.role === 'local')) return;
 
   const cur = S.tanks[S.turn];
-  if (S.phase === 'aim' && cur && cur.alive && (S.slots[cur.i].kind === 'bot' || S.slots[cur.i].idle)) {   // an away player's turns are played by a bot
+  if (S.phase === 'aim' && cur && cur.alive && S.slots[cur.i].kind === 'bot') {
     if (!S.bot) S.bot = planBot(cur);
     const b = S.bot; b.t += dt;
     const k = clamp(b.t / 1.0, 0, 1);
@@ -1392,24 +1384,6 @@ function update(dt) {
     if (b.t > 1.35) fire(cur);
   }
   if (S.phase === 'aim' && (!cur || !cur.alive)) nextTurn();
-  // Turn timer for online games (from pull request #9): every person's turn has 45 seconds, kept by the host and shown to
-  // everyone. Out of time, the turn is skipped. After 2 skipped turns in a row, a bot plays that tank's turns until the
-  // player taps I'm back (or any control), so someone who just put the phone down never loses the tank for good.
-  // The clock stops while the host's own connection is down, and only runs while a turn is being aimed (not in the shop
-  // or while a shot is in the air). Games on one device have no timer.
-  if (S.aimTurn !== S.turnNo) { S.aimTurn = S.turnNo; S.aimT = 0; }
-  if (S.phase !== 'aim') S.aimT = 0;
-  else if (NET.role === 'host' && NET.link && cur && cur.alive && S.slots[cur.i].kind === 'human' && !S.slots[cur.i].idle && S.slots[cur.i].owner !== 'away') {
-    S.aimT = (S.aimT || 0) + dt;
-    if (S.aimT >= TURN_TIME) {
-      const sl = S.slots[cur.i]; sl.missed = (sl.missed || 0) + 1; S.aimT = 0;
-      const remote = sl.owner !== 'local';
-      if (remote && sl.missed >= 2) { sl.idle = true; addText(W / 2, TOP + 60, sl.name + " is away: a bot plays for them until they tap I'm back", '#cccccc', 3.5); }
-      else addText(W / 2, TOP + 60, 'Out of time: ' + sl.name + "'s turn is skipped", '#cccccc', 3);
-      nextTurn();
-    }
-  }
-
   for (const p of S.proj) if (!p.dead) stepProj(p, dt);
   S.proj = S.proj.filter(p => !p.dead);
   for (const f of S.flames) {
@@ -1447,7 +1421,7 @@ const aim = { turnNo: -1, ang: 60, pow: 55, wi: 0, sendT: 0, dirty: false };
 let shopSel = 0, held = null, dragging = false, isTouch = false;
 
 function isMine(slot) { return NET.role === 'client' ? slot === NET.mySlot : S.slots[slot] && S.slots[slot].kind === 'human' && S.slots[slot].owner === 'local'; }
-function myTurnTank() { const t = S.tanks[S.turn]; return S.mode === 'play' && S.phase === 'aim' && t && t.alive && isMine(t.i) && !(S.slots[t.i] && S.slots[t.i].idle) && !(paused && NET.role === 'local') ? t : null; }
+function myTurnTank() { const t = S.tanks[S.turn]; return S.mode === 'play' && S.phase === 'aim' && t && t.alive && isMine(t.i) && !(paused && NET.role === 'local') ? t : null; }
 function myShopSlot() { if (S.mode !== 'shop') return -1; if (NET.role === 'client') return S.shopPending.includes(NET.mySlot) ? NET.mySlot : -1; const s = S.shopPending.find(i => isMine(i)); return s === undefined ? -1 : s; }
 function myStock(slot) { return S.stock[slot] || { ammo: WEAPONS.map(w => w.start), cash: 0, shields: 0, chutes: 0, deflects: 0 }; }
 function cycleWeapon(dir) {
@@ -1459,7 +1433,7 @@ function cycleWeapon(dir) {
 function pushAim(t) { if (NET.role === 'client') { aim.dirty = true; } else { t.ang = aim.ang; t.pow = aim.pow; t.wi = aim.wi; } }
 // A guest's shot goes through the host, so a tap shows as pressed ("Firing...") straight away, until the shot shows.
 // It clears by itself if the shot never comes (the host turned it down, or the connection dropped), so it can't stick.
-let fireWait = 0, tickLeft = -1;
+let fireWait = 0;
 function firing() {
   if (fireWait && (NET.role !== 'client' || !NET.link || !myTurnTank() || performance.now() - fireWait > 1500)) fireWait = 0;
   return fireWait > 0;
@@ -2129,14 +2103,7 @@ function drawHUD() {
     const nw = ctx.measureText(s.name + "'s turn").width;
     ctx.font = '12px sans-serif'; ctx.fillStyle = '#a99d90';
     const online = s.online || (s.owner && s.owner !== 'local');
-    const timed = NET.role !== 'local' && s.kind === 'human' && !s.idle && S.phase === 'aim' && S.mode === 'play', left = Math.max(0, Math.ceil(TURN_TIME - (S.aimT || 0)));
-    const sub = s.kind === 'bot' ? 'bot is aiming' : s.idle ? 'away, a bot plays' : isMine(cur.i) ? (NET.role === 'local' ? '' : 'your turn') : online ? 'playing online' : '';
-    if (timed) { ctx.fillStyle = left <= 10 ? '#ff6b5c' : '#a99d90'; ctx.font = (left <= 10 ? 'bold ' : '') + '12px sans-serif'; }
-    if (tx + nw + 100 < W / 2 - 40) ctx.fillText(sub + (timed ? (sub ? ' \u00b7 ' : '') + left + ' s' : ''), tx + 8 + nw, 27);
-    if (timed && left <= 10) {   // the last 10 seconds: a big countdown everyone can see
-      ctx.save(); ctx.textAlign = 'center'; ctx.font = '900 40px Impact, "Arial Black", sans-serif'; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(left, W / 2 + 2, TOP + 152); ctx.fillStyle = '#ff6b5c'; ctx.fillText(left, W / 2, TOP + 150); ctx.restore();
-      if (isMine(cur.i) && left !== tickLeft) { tickLeft = left; sfx.beep(left <= 3 ? 990 : 660); }
-    }
+    if (tx + nw + 100 < W / 2 - 40) ctx.fillText(s.kind === 'bot' ? 'bot is aiming' : isMine(cur.i) ? (NET.role === 'local' ? '' : 'your turn') : online ? 'playing online' : '', tx + 8 + nw, 27);
   }
   // everyone's health, always visible
   if (S.tanks.length) {
@@ -2718,12 +2685,6 @@ function reactUI() {
   }
 }
 function drawExtras() {
-  const me = NET.role === 'client' && S.slots[NET.mySlot];
-  if (me && me.idle && (S.mode === 'play' || S.mode === 'shop') && !paused) {   // this player was skipped twice: one big button brings their turns back
-    ctx.fillStyle = 'rgba(0,0,0,.6)'; rr(W / 2 - 200, 200, 400, 150, 14); ctx.fill();
-    ctx.textAlign = 'center'; ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#f3ece2'; ctx.fillText('Your turns were skipped, so a bot is playing for you.', W / 2, 232);
-    button(W / 2 - 130, 252, 260, 72, "I'm back", () => send({ t: 'back' }), 'primary');
-  }
   // full screen helps on phones; iPhones don't allow it for web pages, so the button only shows where it works
   if (S.mode === 'menu' && !showSettings && document.fullscreenElement) button(W - 150, 8, 142, 32, 'Exit full screen', exitFullscreen, '');
   else if (isTouch && S.mode === 'menu' && !showSettings && !document.fullscreenElement && !standalone()) button(W - 130, 8, 122, 32, 'Full screen', enterFullscreen, '');   // shown even where the browser can't, so the tap explains what to do
