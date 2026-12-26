@@ -418,6 +418,17 @@ function retryOnline(now) {
   }, now ? 0 : 2000);
 }
 if (document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryOnline(true); });
+// A host whose page is closing hands the game over right away, the same as leaving through the menu.
+if (window.addEventListener) window.addEventListener('pagehide', () => { if (NET.role === 'host' && NET.link) leaveOnline(''); });
+// The room only says a host has gone once their connection closes, and a phone that is swiped away or locked can leave it
+// hanging. The host sends an update at least every 2 seconds, so 10 seconds of silence means the host is gone: plan a takeover.
+setInterval(() => {
+  if (NET.role !== 'client' || !NET.link || !NET.lastSnapAt || NET.silent || NET.status.indexOf('dropped') >= 0) return;
+  if (performance.now() - NET.lastSnapAt < 10000) return;
+  NET.silent = true; NET.status = "The host's connection dropped. Waiting for them...";
+  clearTimeout(NET.awayT); NET.awayT = setTimeout(() => { if (NET.role === 'client' && NET.silent) leaveOnline('The host left the room.'); }, 120000);
+  planTakeover();
+}, 2000);
 function freeSlotFor() {
   // in setup an empty seat comes first; mid-game a bot seat comes first, so the newcomer takes over a tank now
   const off = S.slots.findIndex(s => s.kind === 'off'), bot = S.slots.findIndex(s => s.kind === 'bot');
@@ -645,6 +656,7 @@ function packState(withSurf) {
 }
 function applySnap(s) {
   if (!s || typeof s !== 'object') return;
+  if (NET.silent) { NET.silent = false; NET.status = 'Joined room ' + NET.code; clearTimeout(NET.takeT); clearTimeout(NET.awayT); }   // the host is back
   for (const k of ['settings', 'cur', 'g', 'mode', 'rounds', 'round', 'wind', 'turn', 'turnNo', 'phase', 'slots', 'tanks', 'stock', 'proj', 'booms', 'flames', 'clouds', 'marks', 'timers', 'bolts', 'slow', 'callout', 'texts', 'reacts', 'shopPending', 'roundWinner', 'matchWinner', 'flash', 'terrV', 'helpTurn', 'botLevel', 'hk', 'sudden', 'oorLeft', 'roundDraw', 'trade', 'tradeNote']) if (k in s) S[k] = s[k];
   if (Array.isArray(s.surf) && s.surf.length === W) S.surf = Float32Array.from(s.surf);
   NET.lastSnapAt = performance.now();

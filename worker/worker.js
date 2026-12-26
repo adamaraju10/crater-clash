@@ -122,7 +122,8 @@ export class Room extends DurableObject {
 
   live(except) { return this.ctx.getWebSockets().filter(ws => ws !== except && ws.readyState === 1 && !this.ctx.getTags(ws).includes('gone')); }
   players(except) { return this.live(except).filter(ws => !this.ctx.getTags(ws).includes('host')); }
-  host(except) { return this.ctx.getWebSockets('host').find(ws => ws !== except && ws.readyState === 1) || null; }
+  host(except) { return this.ctx.getWebSockets('host').find(ws => ws !== except && ws.readyState === 1 && !this.replaced(ws)) || null; }
+  replaced(ws) { try { const a = ws.deserializeAttachment(); return !!(a && a.replaced); } catch (e) { return false; } }
   idOf(ws) { const t = this.ctx.getTags(ws).find(t => t.startsWith('p:')); return t ? t.slice(2) : ''; }
 
   refuse(server, why) {
@@ -140,9 +141,14 @@ export class Room extends DurableObject {
     const host = this.host();
     if (wantHost) {
       const players = this.players();
-      const saved = players.length ? await this.ctx.storage.get('key') : null;
-      if (host || (players.length && saved && saved !== key)) this.refuse(server, 'taken');
+      const saved = players.length || host ? await this.ctx.storage.get('key') : null;
+      // A host connection that has sent nothing for 8 seconds is a phone that went away without closing it.
+      // Someone with the room's key (the old host back again, or a player taking over) may replace it.
+      const stale = host && saved && saved === key && (!this.hostSeen || Date.now() - this.hostSeen > 8000);
+      if (stale) { try { host.serializeAttachment({ replaced: true }); host.close(4001, 'replaced'); } catch (e) { /* gone */ } }
+      if ((host && !stale) || (players.length && saved && saved !== key)) this.refuse(server, 'taken');
       else {
+        this.hostSeen = Date.now();
         if (!players.length || saved !== key) await this.ctx.storage.put('key', key);
         this.ctx.acceptWebSocket(server, ['host']);
         server.send('!ok');
@@ -189,6 +195,8 @@ export class Room extends DurableObject {
     const isHost = tags.includes('host');
     if (this.tooFast(ws, isHost)) return;
     if (isHost) {
+      if (this.replaced(ws)) return;
+      this.hostSeen = Date.now();
       if (msg === 'bye') { this.endRoom(ws); return; }
       const k = msg.indexOf(':');
       if (k < 1) return;
@@ -208,7 +216,7 @@ export class Room extends DurableObject {
     this.counts.delete(ws);
     const tags = this.ctx.getTags(ws);
     try { ws.close(code >= 3000 && code < 5000 ? code : 1000, 'bye'); } catch (e) { /* already closed */ }
-    if (tags.includes('gone')) return;
+    if (tags.includes('gone') || this.replaced(ws)) return;   // a replaced host's seat is already taken: nothing to tell anyone
     if (tags.includes('host')) {
       // keep the players: the host may be back in a moment
       for (const p of this.players(ws)) { try { p.send('!away'); } catch (e) { /* gone */ } }
